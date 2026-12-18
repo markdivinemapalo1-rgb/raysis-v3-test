@@ -1,0 +1,114 @@
+/* Raysis V3 retail foundation UI. Requires authenticated Supabase client and retail schema migration. */
+(function(){
+'use strict';
+const $r=id=>document.getElementById(id);
+const escR=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cashR=v=>'K'+(Number(v)||0).toLocaleString('en-ZM',{minimumFractionDigits:2,maximumFractionDigits:2});
+let products=[],devices=[],stocks=[],retailLoaded=false;
+function retailBranch(){return window.session?.branch==='All'?'Mansa':(window.session?.branch||'Mansa')}
+function retailIsCeo(){return window.session?.role==='ceo'}
+function ensureRetailUI(){
+ const nav=$r('nav'),main=document.querySelector('#app main');
+ if(!nav||!main||$r('retail'))return;
+ const b=document.createElement('button');b.dataset.page='retail';b.textContent='Retail & Phones';b.onclick=()=>showRetailPage();nav.appendChild(b);
+ const s=document.createElement('section');s.id='retail';s.className='page';
+ s.innerHTML=`
+ <h1>Retail & Electronics</h1><p class="sub">Phone-by-phone tracking and branch accessory stock.</p>
+ <div class="note">Foundation module: catalogue, handset registry and accessory quantities. Retail transactions, purchases, transfers and warranty workflows are the next build stages.</div>
+ <div class="grid">
+  <div class="stat"><div class="label">Phone records</div><div class="num" id="retailPhoneCount">0</div></div>
+  <div class="stat"><div class="label">Phones in stock</div><div class="num" id="retailInStock">0</div></div>
+  <div class="stat"><div class="label">Accessory SKUs</div><div class="num" id="retailSkuCount">0</div></div>
+  <div class="stat"><div class="label">Low stock lines</div><div class="num" id="retailLowCount">0</div></div>
+ </div>
+ <div class="panel"><div class="panel-head"><h2>Phone catalogue</h2><button id="retailAddProductBtn">Add catalogue model</button></div>
+ <div class="formgrid" id="retailProductForm" style="display:none">
+  <div class="field"><label>Product type</label><select id="rpType"><option value="phone">Phone</option><option value="accessory">Accessory</option><option value="electronics">Electronics</option><option value="other">Other</option></select></div>
+  <div class="field"><label>Brand</label><input id="rpBrand" placeholder="e.g. Samsung"></div><div class="field"><label>Model / product</label><input id="rpModel" placeholder="e.g. Galaxy A15"></div>
+  <div class="field"><label>Variant</label><input id="rpVariant" placeholder="e.g. Dual SIM"></div><div class="field"><label>RAM</label><input id="rpRam" placeholder="e.g. 4GB"></div><div class="field"><label>Storage</label><input id="rpStorage" placeholder="e.g. 128GB"></div>
+  <div class="field"><label>Colour</label><input id="rpColour"></div><div class="field"><label>Category</label><input id="rpCategory" placeholder="Smartphone / charger"></div><div class="field"><label>SKU (optional)</label><input id="rpSku"></div>
+  <div class="actions span3"><button id="retailSaveProduct">Save catalogue item</button><button class="secondary" id="retailCancelProduct">Cancel</button></div>
+ </div><div class="tablewrap" id="retailProductsTable"></div></div>
+ <div class="panel"><div class="panel-head"><h2>Individual handset register</h2><button id="retailAddDeviceBtn">Receive phone</button></div>
+ <div class="formgrid" id="retailDeviceForm" style="display:none">
+  <div class="field"><label>Catalogue model</label><select id="rdProduct"></select></div><div class="field"><label>Inventory code</label><input id="rdCode" placeholder="e.g. RYS-M-PH-0001"></div><div class="field"><label>Branch</label><select id="rdBranch"><option>Mansa</option><option>Chinsali</option></select></div>
+  <div class="field"><label>IMEI 1</label><input id="rdImei1" inputmode="numeric"></div><div class="field"><label>IMEI 2 (if dual SIM)</label><input id="rdImei2" inputmode="numeric"></div><div class="field"><label>Manufacturer serial number</label><input id="rdSerial"></div>
+  <div class="field"><label>Purchase cost (K)</label><input id="rdCost" type="number" min="0" step=".01" value="0"></div><div class="field"><label>Selling price (K)</label><input id="rdPrice" type="number" min="0" step=".01" value="0"></div><div class="field"><label>Supplier</label><input id="rdSupplier"></div>
+  <div class="field span3"><label>Notes</label><input id="rdNotes"></div><div class="actions span3"><button id="retailSaveDevice">Save handset record</button><button class="secondary" id="retailCancelDevice">Cancel</button></div>
+ </div><div class="tablewrap" id="retailDevicesTable"></div></div>
+ <div class="panel"><div class="panel-head"><h2>Accessory stock</h2><button id="retailAddStockBtn">Set up stock line</button></div>
+ <div class="formgrid" id="retailStockForm" style="display:none">
+  <div class="field"><label>Accessory product</label><select id="rsProduct"></select></div><div class="field"><label>Branch</label><select id="rsBranch"><option>Mansa</option><option>Chinsali</option></select></div><div class="field"><label>Opening quantity</label><input id="rsQty" type="number" min="0" step="1" value="0"></div>
+  <div class="field"><label>Reorder level</label><input id="rsReorder" type="number" min="0" step="1" value="2"></div><div class="field"><label>Unit cost (K)</label><input id="rsCost" type="number" min="0" step=".01" value="0"></div><div class="field"><label>Selling price (K)</label><input id="rsPrice" type="number" min="0" step=".01" value="0"></div>
+  <div class="actions span3"><button id="retailSaveStock">Save stock line</button><button class="secondary" id="retailCancelStock">Cancel</button></div>
+ </div><div class="tablewrap" id="retailStocksTable"></div></div>`;
+ main.appendChild(s);
+ if(!retailIsCeo()){['rdBranch','rsBranch'].forEach(id=>{$r(id).value=retailBranch();$r(id).disabled=true;});}
+ $r('retailAddProductBtn').onclick=()=>toggleR('retailProductForm');
+ $r('retailAddDeviceBtn').onclick=()=>{fillRSelects();toggleR('retailDeviceForm')};
+ $r('retailAddStockBtn').onclick=()=>{fillRSelects();toggleR('retailStockForm')};
+ ['retailCancelProduct','retailCancelDevice','retailCancelStock'].forEach(id=>$r(id).onclick=()=>toggleR(id.replace('Cancel','Form').replace('retail','retail')));
+ $r('retailCancelProduct').onclick=()=>toggleR('retailProductForm',false);
+ $r('retailCancelDevice').onclick=()=>toggleR('retailDeviceForm',false);
+ $r('retailCancelStock').onclick=()=>toggleR('retailStockForm',false);
+ $r('retailSaveProduct').onclick=saveRProduct;$r('retailSaveDevice').onclick=saveRDevice;$r('retailSaveStock').onclick=saveRStock;
+}
+function toggleR(id,on){const e=$r(id);if(e)e.style.display=(on===undefined?(e.style.display==='none'?'grid':'none'):(on?'grid':'none'))}
+function showRetailPage(){ensureRetailUI();document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$r('retail').classList.add('active');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page==='retail'));loadRetail()}
+async function loadRetail(){
+ if(!window.supabaseClient||!window.session){$r('retailProductsTable').innerHTML='<p class="empty">Sign in to load retail data.</p>';return}
+ try{
+  const [p,d,s]=await Promise.all([
+   supabaseClient.from('retail_products').select('*').eq('active',true).order('brand').order('model'),
+   supabaseClient.from('retail_devices').select('*').order('id',{ascending:false}),
+   supabaseClient.from('retail_accessory_stock').select('*,retail_products(brand,model,sku,product_type)').order('branch_name')
+  ]);
+  for(const x of [p,d,s])if(x.error)throw x.error;
+  products=p.data||[];devices=d.data||[];stocks=s.data||[];retailLoaded=true;renderRetail();
+ }catch(e){console.error(e);$r('retailProductsTable').innerHTML='<p class="note">Retail database is not ready yet. Apply the staging migration in supabase/migrations before using this module. '+escR(e.message)+'</p>'}
+}
+function fillRSelects(){
+ const phones=products.filter(p=>p.product_type==='phone'),goods=products.filter(p=>p.product_type!=='phone');
+ $r('rdProduct').innerHTML=phones.map(p=>'<option value="'+p.id+'">'+escR(p.brand+' '+p.model+' '+(p.storage||''))+'</option>').join('');
+ $r('rsProduct').innerHTML=goods.map(p=>'<option value="'+p.id+'">'+escR(p.brand+' '+p.model)+'</option>').join('');
+}
+function renderRetail(){
+ $r('retailPhoneCount').textContent=devices.length;$r('retailInStock').textContent=devices.filter(d=>d.status==='In stock').length;
+ $r('retailSkuCount').textContent=stocks.length;$r('retailLowCount').textContent=stocks.filter(s=>s.quantity<=s.reorder_level).length;
+ $r('retailProductsTable').innerHTML=products.length?'<table><thead><tr><th>Type</th><th>Brand / model</th><th>Variant</th><th>RAM / storage</th><th>Colour</th><th>SKU</th></tr></thead><tbody>'+products.map(p=>'<tr><td>'+escR(p.product_type)+'</td><td><b>'+escR(p.brand)+'</b> '+escR(p.model)+'</td><td>'+escR(p.variant)+'</td><td>'+escR([p.ram,p.storage].filter(Boolean).join(' / '))+'</td><td>'+escR(p.colour)+'</td><td>'+escR(p.sku)+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">No catalogue items yet.</p>';
+ $r('retailDevicesTable').innerHTML=devices.length?'<table><thead><tr><th>Inventory ID</th><th>Phone</th><th>IMEI 1 / 2</th><th>Serial</th><th>Branch</th><th>Cost / price</th><th>Status</th></tr></thead><tbody>'+devices.map(d=>'<tr><td>'+escR(d.inventory_code)+'</td><td>'+escR(d.brand_snapshot+' '+d.model_snapshot+' '+[d.ram,d.storage,d.colour].filter(Boolean).join(' / '))+'</td><td>'+escR(d.imei1)+'<br>'+escR(d.imei2)+'</td><td>'+escR(d.manufacturer_serial)+'</td><td>'+escR(d.branch_name)+'</td><td>'+cashR(d.purchase_cost)+' / '+cashR(d.selling_price)+'</td><td><span class="tag">'+escR(d.status)+'</span></td></tr>').join('')+'</tbody></table>':'<p class="empty">No phones received yet.</p>';
+ $r('retailStocksTable').innerHTML=stocks.length?'<table><thead><tr><th>Product</th><th>Branch</th><th>Quantity</th><th>Reorder at</th><th>Cost / price</th><th>Stock alert</th></tr></thead><tbody>'+stocks.map(s=>'<tr><td>'+escR((s.retail_products?.brand||'')+' '+(s.retail_products?.model||''))+'</td><td>'+escR(s.branch_name)+'</td><td>'+s.quantity+'</td><td>'+s.reorder_level+'</td><td>'+cashR(s.unit_cost)+' / '+cashR(s.selling_price)+'</td><td>'+(s.quantity<=s.reorder_level?'<span class="tag unpaid">Low stock</span>':'<span class="tag paid">OK</span>')+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">No accessory stock lines yet.</p>';
+ fillRSelects();
+}
+async function saveRProduct(){
+ const payload={product_type:$r('rpType').value,brand:$r('rpBrand').value.trim(),model:$r('rpModel').value.trim(),variant:$r('rpVariant').value.trim()||null,ram:$r('rpRam').value.trim()||null,storage:$r('rpStorage').value.trim()||null,colour:$r('rpColour').value.trim()||null,category:$r('rpCategory').value.trim()||null,sku:$r('rpSku').value.trim()||null,created_by:session.userId};
+ if(!payload.brand||!payload.model){alert('Enter brand and model/product name.');return}
+ const {error}=await supabaseClient.from('retail_products').insert(payload);if(error){alert(error.message);return}
+ toggleR('retailProductForm',false);['rpBrand','rpModel','rpVariant','rpRam','rpStorage','rpColour','rpCategory','rpSku'].forEach(id=>$r(id).value='');await loadRetail();
+}
+async function saveRDevice(){
+ const product=products.find(p=>String(p.id)===$r('rdProduct').value);if(!product){alert('Create a phone catalogue item first.');return}
+ const imei1=$r('rdImei1').value.replace(/[^0-9]/g,''),imei2=$r('rdImei2').value.replace(/[^0-9]/g,'');
+ if(!imei1&&!$r('rdSerial').value.trim()){alert('Enter IMEI 1 or the manufacturer serial number.');return}
+ if(imei1&&imei1.length!==15){alert('IMEI 1 should contain 15 digits.');return}
+ if(imei2&&imei2.length!==15){alert('IMEI 2 should contain 15 digits.');return}
+ const branch=$r('rdBranch').value;
+ const payload={inventory_code:$r('rdCode').value.trim()||('RYS-'+branch[0].toUpperCase()+'-'+Date.now()),product_id:product.id,brand_snapshot:product.brand,model_snapshot:product.model,ram:product.ram,storage:product.storage,colour:product.colour,imei1:imei1||null,imei2:imei2||null,manufacturer_serial:$r('rdSerial').value.trim()||null,purchase_cost:Number($r('rdCost').value)||0,selling_price:Number($r('rdPrice').value)||0,supplier_name:$r('rdSupplier').value.trim()||null,branch_name:branch,status:'In stock',notes:$r('rdNotes').value.trim()||null,created_by:session.userId,updated_by:session.userId};
+ const {error}=await supabaseClient.from('retail_devices').insert(payload);if(error){alert(error.message);return}
+ toggleR('retailDeviceForm',false);['rdCode','rdImei1','rdImei2','rdSerial','rdSupplier','rdNotes'].forEach(id=>$r(id).value='');await loadRetail();
+}
+async function saveRStock(){
+ const product=products.find(p=>String(p.id)===$r('rsProduct').value);if(!product){alert('Create an accessory/electronics catalogue item first.');return}
+ const branch=$r('rsBranch').value,qty=Math.max(0,Number($r('rsQty').value)||0);
+ const {data:existing,error:readErr}=await supabaseClient.from('retail_accessory_stock').select('id').eq('product_id',product.id).eq('branch_name',branch).maybeSingle();
+ if(readErr){alert(readErr.message);return}if(existing){alert('This product already has a stock line at this branch. Use stock adjustment in the next inventory stage.');return}
+ const {error}=await supabaseClient.from('retail_accessory_stock').insert({product_id:product.id,branch_name:branch,quantity:0,reorder_level:Number($r('rsReorder').value)||0,unit_cost:Number($r('rsCost').value)||0,selling_price:Number($r('rsPrice').value)||0});
+ if(error){alert(error.message);return}
+ if(qty){const {error:moveErr}=await supabaseClient.rpc('raysis_adjust_retail_accessory_stock',{p_product_id:product.id,p_branch_name:branch,p_quantity_change:qty,p_movement_type:'opening',p_reference:'Opening stock',p_notes:'Initial stock setup'});if(moveErr){alert('Stock line saved but opening movement failed: '+moveErr.message);await loadRetail();return}}
+ toggleR('retailStockForm',false);await loadRetail();
+}
+window.showRetailPage=showRetailPage;
+document.addEventListener('DOMContentLoaded',ensureRetailUI);
+const mo=new MutationObserver(()=>{if($r('app')&&!$r('app').classList.contains('hidden'))ensureRetailUI()});
+mo.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+})();
