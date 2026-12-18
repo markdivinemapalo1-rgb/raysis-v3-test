@@ -1,0 +1,60 @@
+name: Deploy Raysis V3 test site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out test repository
+        uses: actions/checkout@v4
+      - name: Inject staging-only Supabase configuration
+        env:
+          SUPABASE_STAGING_URL: ${{ secrets.SUPABASE_STAGING_URL }}
+          SUPABASE_STAGING_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_STAGING_PUBLISHABLE_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          url = os.environ.get("SUPABASE_STAGING_URL", "").strip()
+          key = os.environ.get("SUPABASE_STAGING_PUBLISHABLE_KEY", "").strip()
+          if not url.startswith("https://") or ".supabase.co" not in url:
+              raise SystemExit("Missing/invalid SUPABASE_STAGING_URL repository secret.")
+          if not key or key.startswith("__"):
+              raise SystemExit("Missing SUPABASE_STAGING_PUBLISHABLE_KEY repository secret.")
+          p = Path("index.html")
+          s = p.read_text()
+          s = s.replace("__SUPABASE_STAGING_URL__", url)
+          s = s.replace("__SUPABASE_STAGING_PUBLISHABLE_KEY__", key)
+          if "__SUPABASE_STAGING_" in s:
+              raise SystemExit("Unresolved staging configuration placeholder.")
+          p.write_text(s)
+          PY
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy test site
+        id: deployment
+        uses: actions/deploy-pages@v4
