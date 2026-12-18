@@ -94,15 +94,15 @@ footer{text-align:center;color:#8492a6;font-size:11px;padding:18px}
 </div>
 
 <div id="loginScreen" class="login">
-  <div class="brand" style="color:#0756a6">RAYSIS <span style="color:#f0bd00">MANAGEMENT</span><small style="color:#64748b">VERSION 2 • CLOUD CONNECTED</small></div>
+  <div class="brand" style="color:#0756a6">RAYSIS <span style="color:#f0bd00">MANAGEMENT</span><small style="color:#64748b">VERSION 3 • STAGING TEST</small></div>
   <h1 style="margin-top:24px">Secure sign in</h1><p class="sub">Sign in with your assigned Raysis account.</p>
   <div class="field"><label>Email address</label><input id="loginEmail" type="email" autocomplete="username" placeholder="name@example.com"></div>
   <div class="field"><label>Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Your account password"></div>
   <button id="signInButton" style="width:100%;margin-top:8px" onclick="login()">Sign in securely</button>
-  <p id="loginMessage" class="muted" style="font-size:12px;margin-top:15px">Cloud connection: awaiting configuration. Enter the publishable key from Supabase API Keys. It is safe for browser use with RLS enabled. Never enter a secret or service_role key.</p>
+  <p id="loginMessage" class="muted" style="font-size:12px;margin-top:15px">Staging cloud settings are supplied securely during this test-site deployment. Use only an assigned Raysis test account. Never enter a secret or service_role key.</p>
 </div>
 <div id="app" class="hidden">
-<header><div class="brand">RAYSIS MANAGEMENT SYSTEM <small>VERSION 2 • QUALITY PRINTING, QUALITY BRANDS</small></div><div class="right"><span id="userLabel"></span><span id="cloudStatus" class="tag">Cloud: connecting</span><button onclick="logout()">Log out</button></div></header>
+<header><div class="brand">RAYSIS MANAGEMENT SYSTEM <small>VERSION 3 • STAGING TEST • QUALITY PRINTING, QUALITY BRANDS</small></div><div class="right"><span id="userLabel"></span><span id="cloudStatus" class="tag">Cloud: connecting</span><button onclick="logout()">Log out</button></div></header>
 <div class="shell">
 <nav id="nav">
 <button class="active" data-page="dashboard" onclick="showPage('dashboard',this)">Dashboard</button>
