@@ -227,5 +227,16 @@ GRANT INSERT, UPDATE ON public.retail_products TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.retail_products_id_seq, public.retail_devices_id_seq,
   public.retail_accessory_stock_id_seq, public.retail_stock_movements_id_seq TO authenticated;
 
+-- Reuse the existing V2 audit capture function for branch-scoped retail records.
+DROP TRIGGER IF EXISTS raysis_audit_retail_devices ON public.retail_devices;
+CREATE TRIGGER raysis_audit_retail_devices AFTER INSERT OR UPDATE OR DELETE ON public.retail_devices
+FOR EACH ROW EXECUTE FUNCTION public.capture_raysis_audit();
+DROP TRIGGER IF EXISTS raysis_audit_retail_accessory_stock ON public.retail_accessory_stock;
+CREATE TRIGGER raysis_audit_retail_accessory_stock AFTER INSERT OR UPDATE OR DELETE ON public.retail_accessory_stock
+FOR EACH ROW EXECUTE FUNCTION public.capture_raysis_audit();
+DROP TRIGGER IF EXISTS raysis_audit_retail_stock_movements ON public.retail_stock_movements;
+CREATE TRIGGER raysis_audit_retail_stock_movements AFTER INSERT OR UPDATE OR DELETE ON public.retail_stock_movements
+FOR EACH ROW EXECUTE FUNCTION public.capture_raysis_audit();
+
 NOTIFY pgrst, 'reload schema';
 COMMIT;
