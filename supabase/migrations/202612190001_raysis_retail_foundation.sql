@@ -146,13 +146,12 @@ FOR INSERT TO authenticated WITH CHECK (
     AND (p.role='ceo' OR (p.role='branch_user' AND p.branch_name=retail_devices.branch_name)))
 );
 DROP POLICY IF EXISTS "Branch users update own retail devices" ON public.retail_devices;
-CREATE POLICY "Branch users update own retail devices" ON public.retail_devices
+DROP POLICY IF EXISTS "CEO updates retail devices" ON public.retail_devices;
+CREATE POLICY "CEO updates retail devices" ON public.retail_devices
 FOR UPDATE TO authenticated USING (
-  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id=auth.uid()
-    AND (p.role='ceo' OR (p.role='branch_user' AND p.branch_name=retail_devices.branch_name)))
+  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id=auth.uid() AND p.role='ceo')
 ) WITH CHECK (
-  updated_by=auth.uid() AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id=auth.uid()
-    AND (p.role='ceo' OR (p.role='branch_user' AND p.branch_name=retail_devices.branch_name)))
+  updated_by=auth.uid() AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id=auth.uid() AND p.role='ceo')
 );
 
 DROP POLICY IF EXISTS "Branch users read own accessory stock" ON public.retail_accessory_stock;
@@ -162,13 +161,18 @@ FOR SELECT TO authenticated USING (
     AND (p.role='ceo' OR (p.role='branch_user' AND p.branch_name=retail_accessory_stock.branch_name)))
 );
 DROP POLICY IF EXISTS "Branch users manage own accessory stock" ON public.retail_accessory_stock;
-CREATE POLICY "Branch users manage own accessory stock" ON public.retail_accessory_stock
-FOR ALL TO authenticated USING (
-  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id=auth.uid()
+DROP POLICY IF EXISTS "Branch users add own accessory stock line" ON public.retail_accessory_stock;
+DROP POLICY IF EXISTS "CEO updates accessory stock settings" ON public.retail_accessory_stock;
+CREATE POLICY "Branch users add own accessory stock line" ON public.retail_accessory_stock
+FOR INSERT TO authenticated WITH CHECK (
+  quantity=0 AND EXISTS (SELECT 1 FROM public.profiles p WHERE p.id=auth.uid()
     AND (p.role='ceo' OR (p.role='branch_user' AND p.branch_name=retail_accessory_stock.branch_name)))
+);
+CREATE POLICY "CEO updates accessory stock settings" ON public.retail_accessory_stock
+FOR UPDATE TO authenticated USING (
+  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id=auth.uid() AND p.role='ceo')
 ) WITH CHECK (
-  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id=auth.uid()
-    AND (p.role='ceo' OR (p.role='branch_user' AND p.branch_name=retail_accessory_stock.branch_name)))
+  EXISTS (SELECT 1 FROM public.profiles p WHERE p.id=auth.uid() AND p.role='ceo')
 );
 
 DROP POLICY IF EXISTS "Branch users read own retail movements" ON public.retail_stock_movements;
@@ -213,10 +217,12 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.raysis_adjust_retail_accessory_stock(bigint,text,integer,text,text,text) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.raysis_validate_retail_device_identifiers() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.raysis_adjust_retail_accessory_stock(bigint,text,integer,text,text,text) TO authenticated;
 
 GRANT SELECT ON public.retail_products, public.retail_devices, public.retail_accessory_stock, public.retail_stock_movements TO authenticated;
-GRANT INSERT, UPDATE ON public.retail_devices, public.retail_accessory_stock TO authenticated;
+GRANT INSERT ON public.retail_devices, public.retail_accessory_stock TO authenticated;
+GRANT UPDATE ON public.retail_devices, public.retail_accessory_stock TO authenticated;
 GRANT INSERT, UPDATE ON public.retail_products TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE public.retail_products_id_seq, public.retail_devices_id_seq,
   public.retail_accessory_stock_id_seq, public.retail_stock_movements_id_seq TO authenticated;
