@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0756a6">
-<title>Raysis Management System V2</title>
+<title>Raysis Management System — V3 Test</title>
 <style>
 :root{--blue:#0756a6;--sky:#28a9e0;--yellow:#f5c400;--ink:#172334;--muted:#64748b;--line:#dce4ed;--bg:#f3f6fa;--white:#fff;--red:#b42318;--green:#16834a}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Arial,Helvetica,sans-serif}
@@ -326,8 +326,8 @@ footer{text-align:center;color:#8492a6;font-size:11px;padding:18px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 const KEY='raysis_v2_data_1';
-const SUPABASE_PUBLISHABLE_KEY='sb_publishable_ad6r-czuBJm5pmRM7kdAKQ_VHk4SpN4';
-const PROJECT_URL='https://vrstuxentgssrmndcslh.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='__SUPABASE_STAGING_PUBLISHABLE_KEY__';
+const PROJECT_URL='__SUPABASE_STAGING_URL__';
 let db={sales:[],quotes:[],audit:[],stockMovements:[]},session=null,lastQuote=null,supabaseClient=null,syncQueue=Promise.resolve(),cloudReady=false,cloudReachable=null,connectivityTimer=null,offlineMode=false,reconnecting=false,syncRetryTimer=null,syncRetryAttempt=0;
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
