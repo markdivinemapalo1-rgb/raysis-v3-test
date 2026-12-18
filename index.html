@@ -329,6 +329,8 @@ const KEY='raysis_v2_data_1';
 const SUPABASE_PUBLISHABLE_KEY='__SUPABASE_STAGING_PUBLISHABLE_KEY__';
 const PROJECT_URL='__SUPABASE_STAGING_URL__';
 let db={sales:[],quotes:[],audit:[],stockMovements:[]},session=null,lastQuote=null,supabaseClient=null,syncQueue=Promise.resolve(),cloudReady=false,cloudReachable=null,connectivityTimer=null,offlineMode=false,reconnecting=false,syncRetryTimer=null,syncRetryAttempt=0;
+Object.defineProperty(window,'session',{configurable:true,get:()=>session});
+Object.defineProperty(window,'supabaseClient',{configurable:true,get:()=>supabaseClient});
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const today=()=>new Date().toISOString().slice(0,10);
