@@ -1,5 +1,5 @@
 // Raysis V2 CEO user administration Edge Function
-// Deploy with Supabase CLI. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY as function secrets.
+// Uses Supabase-injected SUPABASE_URL and SUPABASE_SECRET_KEYS (legacy key fallback during migration).
 // The service-role key must never be placed in index.html or sent to the browser.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
 
   const url = Deno.env.get("SUPABASE_URL");
   const authHeader = req.headers.get("Authorization") || "";
-  const token = authHeader.replace(/^Bearer\\s+/i, "");
+  const token = authHeader.replace(/^Bearer\s+/i, "");
   if (!url || !token) return reply({ error: "Function configuration or sign-in missing" }, 401);
 
   // Prefer the current Supabase secret-key dictionary. Keep the legacy fallback
