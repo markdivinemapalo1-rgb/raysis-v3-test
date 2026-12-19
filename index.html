@@ -396,7 +396,7 @@ async function logout(){
  cloudReady=false;offlineMode=false;clearCloudRetry();
  if(connectivityTimer){clearInterval(connectivityTimer);connectivityTimer=null;}
  cloudReachable=null;
- if(session?.userId)localStorage.removeItem('raysis_profile_'+session.userId);
+ if(session?.userId)localStorage.removeItem('raysis_v3_staging_profile_'+session.userId);
  if(supabaseClient)await supabaseClient.auth.signOut();
  session=null;
  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -582,7 +582,7 @@ function showPage(id,btn){if(!session)return;if(id==='users'&&session.role!=='ce
 function init(){$('saleDate').value=today();$('qDate').value=today();renderDashboard();renderSales();renderQuotes();renderSearch();renderAudit();$('reportDate').value=today();renderPerformance();renderInventory()}
 function paymentStatus(s){return s.paid>=s.total?'Paid':s.paid>0?'Partially paid':'Unpaid'}
 function tag(status){return '<span class="tag '+(status==='Paid'?'paid':status==='Unpaid'?'unpaid':'partial')+'">'+status+'</span>'}
-const PENDING_PAYMENTS_KEY='raysis_pending_payments_v1';
+const PENDING_PAYMENTS_KEY='raysis_v3_staging_pending_payments_v1';
 function readPendingPayments(){try{const v=JSON.parse(localStorage.getItem(PENDING_PAYMENTS_KEY)||'[]');return Array.isArray(v)?v:[]}catch(e){return []}}
 async function recordAdditionalPayment(saleId){
  if(!session||!cloudReady||!supabaseClient){alert('Additional payments require an active online Raysis cloud session. No payment has been recorded.');return}
