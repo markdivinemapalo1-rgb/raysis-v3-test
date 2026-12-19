@@ -52,7 +52,7 @@ jobs:
           from pathlib import Path
           import subprocess
           html = Path("index.html").read_text()
-          scripts = re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script>", html, flags=re.I | re.S)
+          scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script>", html, flags=re.I | re.S)
           inline = [code for code in scripts if code.strip()]
           if not inline:
               raise SystemExit("No inline JavaScript blocks found.")
