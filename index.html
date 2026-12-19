@@ -867,6 +867,20 @@ function logoWatermarkDataURL(){
     img.onerror=()=>resolve(null);img.src='raysis-logo.jpeg';
   });
 }
+async function raysisImpactHeadingDataURL(){
+  return new Promise(resolve=>{
+    try{
+      const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="150" viewBox="0 0 1200 150"><rect width="1200" height="150" fill="white" fill-opacity="0"/><text x="600" y="112" text-anchor="middle" font-family="Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif" font-size="112" font-weight="900" fill="#0756a6" textLength="1160" lengthAdjust="spacingAndGlyphs">RAYSIS GENERAL DEALERS</text></svg>`;
+      const img=new Image();
+      img.onload=()=>{
+        try{const c=document.createElement('canvas');c.width=1200;c.height=150;c.getContext('2d').drawImage(img,0,0);resolve(c.toDataURL('image/png'));}
+        catch(e){resolve(null);}
+      };
+      img.onerror=()=>resolve(null);
+      img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+    }catch(e){resolve(null);}
+  });
+}
 async function raysisProfileQrDataURL(){
   return new Promise((resolve,reject)=>{
     const img=new Image();
@@ -906,14 +920,25 @@ async function downloadSaleDocument(saleId,kind){
       doc.addImage(logo.data,'PNG',14+(maxW-w)/2,10+(maxH-h)/2,w,h);
     }catch(e){}
   }
-  doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(21);doc.text('RAYSIS PRINTING HOUSE',50,18);
-  doc.setTextColor(...black);doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.text('QUALITY PRINTING, QUALITY BRANDS',50,25);
-  doc.setFont('helvetica','normal');doc.setFontSize(7.1);
+  let headingDrawn=false;
+  try{
+    const heading=await raysisImpactHeadingDataURL();
+    if(heading){doc.addImage(heading,'PNG',49,9,113,14);headingDrawn=true;}
+  }catch(e){console.warn('Impact heading could not be rendered:',e);}
+  if(!headingDrawn){doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(23);doc.text('RAYSIS GENERAL DEALERS',50,19);}
+  doc.setTextColor(...navy);doc.setFont('helvetica','italic');doc.setFontSize(9.2);doc.text('QUALITY PRINTING, QUALITY BRANDS',105,27,{align:'center'});
+  doc.setTextColor(...black);doc.setFont('helvetica','normal');doc.setFontSize(7.1);
   const branchDetails=branchBusinessDetails(sale.branch);
-  doc.text(branchDetails.address,50,32);
-  doc.text('Tel: '+branchDetails.phone,50,36.5);
+  doc.text(branchDetails.address,50,33);
+  doc.text('Tel: '+branchDetails.phone,50,37);
   doc.text('Email: '+branchDetails.email,50,41);
-  doc.setFont('helvetica','bold');doc.text('TPIN: 200559995',196,44,{align:'right'});
+  if(isInvoice){
+    try{
+      const qr=await raysisProfileQrDataURL();
+      if(qr){doc.addImage(qr,'PNG',170,10,22,22);doc.setFont('helvetica','bold');doc.setFontSize(5.8);doc.text('RAYSIS DIGITAL',181,34.5,{align:'center'});doc.text('PLATFORM',181,38,{align:'center'});}
+    }catch(qrError){console.warn('Raysis profile QR could not be embedded:',qrError);}
+  }
+  doc.setFont('helvetica','bold');doc.setFontSize(7.1);doc.text('TPIN: 200559995',196,44,{align:'right'});
   doc.setDrawColor(...gold);doc.setLineWidth(1.6);doc.line(14,47,196,47);
   doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(isInvoice?'INVOICE':'DELIVERY NOTE',14,59);
   const docNo=isInvoice?(sale.invoiceNo||'INV-'+String(sale.id).slice(-7)):(sale.deliveryNo||'DN-'+String(sale.id).slice(-7));
@@ -941,10 +966,6 @@ async function downloadSaleDocument(saleId,kind){
     const linkedQuote=(db.quotes||[]).find(q=>(sale.quoteId&&String(q.id)===String(sale.quoteId))||(sale.quoteNumber&&q.number===sale.quoteNumber));
     const quotationAddressee=(linkedQuote&&linkedQuote.customer)||sale.customer||'-';
     doc.text('Received by',96,y+13);doc.text('On behalf of: '+quotationAddressee,96,y+18);
-    try{
-      const qr=await raysisProfileQrDataURL();
-      if(qr){doc.addImage(qr,'PNG',164,y-1,27,27);doc.setFont('helvetica','bold');doc.setFontSize(6.5);doc.text('SCAN TO VISIT RAYSIS',177.5,y+30,{align:'center'});doc.text('DIGITAL PLATFORM',177.5,y+34,{align:'center'});}
-    }catch(qrError){console.warn('Raysis profile QR could not be embedded:',qrError);}
     y+=42;
   }
   else{
