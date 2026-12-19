@@ -73,3 +73,12 @@ No production records, existing user accounts, V2 code, or live financial record
 - The existing `raysis_adjust_retail_accessory_stock` SECURITY DEFINER RPC applies the change and writes a `retail_stock_movements` record; the UI reloads the stock list after success.
 - Commit: `20a2b0bc87298cd8f54b799280fe031a91ecbc6c`.
 - This is a code change only. It has not yet been browser-tested against staging; the retail migration must already be applied for the feature to work.
+
+
+### Retail stock movement history (2026-12-19)
+
+- Added a recent stock movement panel to the Retail & Phones page.
+- The panel reads the latest 50 rows from `retail_stock_movements`, showing timestamp, product, branch, movement type, quantity change, resulting quantity, and reference.
+- Added a refresh action that reloads the retail datasets.
+- Commit: `c190aa07f607182ba736de9e796e79ee6c7969f4`.
+- Code-only change; requires the V3 retail migration and browser verification.
