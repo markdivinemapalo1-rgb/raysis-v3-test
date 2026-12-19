@@ -928,13 +928,18 @@ async function downloadSaleDocument(saleId,kind){
   if(!headingDrawn){doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(23);doc.text('RAYSIS GENERAL DEALERS',50,19);}
   doc.setTextColor(...navy);doc.setFont('helvetica','italic');doc.setFontSize(9.2);doc.text('QUALITY PRINTING, QUALITY BRANDS',105,27,{align:'center'});
   doc.setTextColor(220,38,38);doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('OUR SERVICES',105,35,{align:'center'});
-  doc.setFont('helvetica','normal');doc.setTextColor(...navy);
-  const servicesText='Banners & Stickers  •  DTF & T-Shirt Printing  •  Embroidery  •  Vehicle & Shop Branding  •  Business & Wedding Cards  •  Large-Format Printing  •  Workwear & Reflectors';
-  let servicesFontSize=8;
-  doc.setFontSize(servicesFontSize);
-  while(doc.getTextWidth(servicesText)>148&&servicesFontSize>5.5){servicesFontSize-=0.1;doc.setFontSize(servicesFontSize);}
-  doc.text(servicesText,91,41,{align:'center'});
-  doc.setFont('helvetica','bold');doc.setFontSize(7.1);doc.setTextColor(...black);doc.text('TPIN: 200559995',196,49,{align:'right'});
+  doc.setFont('helvetica','normal');doc.setTextColor(...navy);doc.setFontSize(7.2);
+  const serviceLines=[
+    'Banners & Stickers  •  DTF & T-Shirt Printing  •  Embroidery  •  Certificates and Tickets',
+    'Vehicle & Shop Branding  •  Business & Wedding Cards  •  House Plan Printing',
+    'Large-Format Printing  •  Workwear & Reflectors'
+  ];
+  serviceLines.forEach((line,index)=>{
+    let size=7.2;doc.setFontSize(size);
+    while(doc.getTextWidth(line)>148&&size>5.5){size-=0.1;doc.setFontSize(size);}
+    doc.text(line,91,39+index*4.2,{align:'center'});
+  });
+  doc.setFont('helvetica','bold');doc.setFontSize(7.1);doc.setTextColor(...black);doc.text('TPIN: 200559995',196,51,{align:'right'});
   const branchDetails=branchBusinessDetails(sale.branch);
   if(isInvoice){
     try{
@@ -942,8 +947,8 @@ async function downloadSaleDocument(saleId,kind){
       if(qr){doc.addImage(qr,'PNG',170,10,22,22);doc.setFont('helvetica','bold');doc.setFontSize(5.8);doc.text('RAYSIS DIGITAL',181,34.5,{align:'center'});doc.text('PLATFORM',181,38,{align:'center'});}
     }catch(qrError){console.warn('Raysis profile QR could not be embedded:',qrError);}
   }
-  doc.setDrawColor(...gold);doc.setLineWidth(1.6);doc.line(14,53,196,53);
-  doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(isInvoice?'INVOICE':'DELIVERY NOTE',14,65);
+  doc.setDrawColor(...gold);doc.setLineWidth(1.6);doc.line(14,56,196,56);
+  doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(isInvoice?'INVOICE':'DELIVERY NOTE',14,68);
   const docNo=isInvoice?(sale.invoiceNo||'INV-'+String(sale.id).slice(-7)):(sale.deliveryNo||'DN-'+String(sale.id).slice(-7));
   doc.setTextColor(...black);doc.setFontSize(9);doc.text('Document No: '+docNo,196,58,{align:'right'});doc.text('Date: '+(sale.date||today()),196,64,{align:'right'});
   doc.setFont('helvetica','bold');doc.text('CUSTOMER DETAILS',14,75);doc.setFont('helvetica','normal');doc.text('Name: '+(sale.customer||'-'),14,82);doc.text('Contact: '+(sale.phone||'-'),14,88);doc.text('Branch: '+(sale.branch||'-'),14,94);
