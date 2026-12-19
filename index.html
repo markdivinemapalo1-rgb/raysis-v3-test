@@ -985,8 +985,8 @@ async function downloadSaleDocument(saleId,kind){
   }
   const footerY=Math.min(280,Math.max(y+18,270));
   if(isInvoice){
-    const contactY=footerY-15,iconSize=3.1,gap=2.2,groupGap=5;
-    doc.setFont('helvetica','normal');doc.setFontSize(6.2);doc.setTextColor(...black);
+    const contactY=footerY-15,iconSize=3.72,gap=2.64,groupGap=6;
+    doc.setFont('helvetica','normal');doc.setFontSize(7.44);doc.setTextColor(...black);
     const contactItems=[
       {kind:'pin',text:branchDetails.address},
       {kind:'phone',text:branchDetails.phone},
