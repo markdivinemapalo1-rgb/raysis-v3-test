@@ -268,7 +268,7 @@ footer{text-align:center;color:#8492a6;font-size:11px;padding:18px}
 </div>
 </section>
 <section id="audit" class="page">
-<h1>Audit trail</h1><p class="sub">A record of transactions, quotations and backup actions captured in this browser.</p>
+<h1>Audit trail</h1><p class="sub">Cloud-backed record of transactions, quotations, payments and other audited changes.</p>
 <div class="panel"><div id="auditTable" class="tablewrap"></div></div>
 </section>
 <section id="corrections" class="page">
@@ -295,7 +295,7 @@ footer{text-align:center;color:#8492a6;font-size:11px;padding:18px}
 <div class="panel"><h2>Branch access</h2><p id="accessInfo"></p><div class="note">Accounts use Supabase email/password authentication. Branch access is enforced by Supabase Row Level Security. CEO account administration is available only through the protected CEO Edge Function.</div></div>
 <div class="panel"><h2>System readiness</h2><ul><li>Offline browser storage: available on this device after the page has loaded.</li><li>Branch performance reports: daily, weekly, monthly and yearly sales, collections and balances.</li><li>Stock inventory: separate branch quantities, receipts, material usage and movement history; metres tracked without purchase costs.</li><li>Invoices and delivery notes: accepted quotations can be converted to linked sales, with downloadable PDF documents carrying Raysis business details.</li><li>Cross-device cloud synchronization: connected through Supabase when signed in online.</li><li>Secure email/password authentication and branch permissions: enforced by Supabase Auth and Row Level Security.</li><li>Keep regular JSON backups; cloud database backups depend on your Supabase plan.</li></ul></div>
 </section>
-</main></div><footer>Raysis Management System V2 • Prototype build • Keep independent backups of important business records.</footer>
+</main></div><footer>Raysis Management System V3 • Staging build • Keep independent backups of important business records.</footer>
 </div>
 <div id="printArea"></div>
 
@@ -643,7 +643,7 @@ async function recordAdditionalPayment(saleId){
  setCloudStatus('Cloud: synced',true);
  alert('Additional payment recorded and confirmed. Payment ID: '+data+'. New balance: '+money(Math.max(0,sale.total-sale.paid))+'.');
 }
-function salesRows(arr){if(!arr.length)return '<div class="empty">No transactions found.</div>';return '<table><thead><tr><th>Date / Receipt</th><th>Branch</th><th>Customer</th><th>Product / service</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Recorded by</th><th>Documents / payments</th></tr></thead><tbody>'+arr.map(s=>`<tr><td>${esc(s.date)}<div class="muted">${esc(s.receipt)}</div></td><td>${esc(s.branch)}</td><td>${esc(s.customer)}<div class="muted">${esc(s.phone)}</div></td><td>${esc(s.product)}<div class="muted">${esc(s.notes||'')}</div></td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(Math.max(0,s.total-s.paid))}</td><td>${tag(paymentStatus(s))}</td><td>${esc(s.user)}</td><td><button class="small" onclick="downloadSaleDocument(${s.id},'invoice')">Invoice PDF</button> <button class="small secondary" onclick="downloadSaleDocument(${s.id},'delivery')">Delivery PDF</button> ${s.cloudSaved&&s.paid<s.total?'<button class="small" onclick="recordAdditionalPayment('+s.id+')">Record payment</button>':''}</td></tr>`).join('')+'</tbody></table>'}
+function salesRows(arr){if(!arr.length)return '<div class="empty">No transactions found.</div>';return '<table><thead><tr><th>Date / Receipt</th><th>Branch</th><th>Customer</th><th>Product / service</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th><th>Recorded by</th><th>Documents / payments</th></tr></thead><tbody>'+arr.map(s=>`<tr><td>${esc(s.date)}<div class="muted">${esc(s.receipt)}</div></td><td>${esc(s.branch)}</td><td>${esc(s.customer)}<div class="muted">${esc(s.phone)}</div></td><td>${esc(s.product)}<div class="muted">${esc(s.notes||'')}</div></td><td>${money(s.total)}</td><td>${money(s.paid)}</td><td>${money(Math.max(0,s.total-s.paid))}</td><td>${tag(paymentStatus(s))}</td><td>${esc(s.user)}</td><td><button class="small" onclick="downloadSaleDocument(${s.id},'invoice')">Invoice PDF</button> <button class="small secondary" onclick="downloadSaleDocument(${s.id},'delivery')">Delivery PDF</button> ${s.cloudSaved&&s.paid>0?'<button class="small secondary" onclick="downloadPaymentReceipts('+s.id+')">Payment receipts PDF</button>':''} ${s.cloudSaved&&s.paid<s.total?'<button class="small" onclick="recordAdditionalPayment('+s.id+')">Record payment</button>':''}</td></tr>`).join('')+'</tbody></table>'}
 function renderDashboard(){if(!session)return;const a=visibleSales(),total=a.reduce((n,s)=>n+s.total,0),bal=a.reduce((n,s)=>n+Math.max(0,s.total-s.paid),0);$('statSales').textContent=money(total);$('statBalance').textContent=money(bal);$('statCount').textContent=a.length;$('statQuotes').textContent=visibleQuotes().length;$('recentTable').innerHTML=salesRows(a.slice(0,8))}
 async function saveSale(){const total=Number($('saleTotal').value),paid=Number($('salePaid').value||0),branch=$('saleBranch').value;if(!session)return;if(!total||total<0||paid<0||paid>total){alert('Enter a valid total and payment. Amount paid cannot exceed the total.');return}if(!$('saleCustomer').value.trim()||!$('saleProduct').value.trim()){alert('Enter customer name and product/service.');return}const paymentMethod=$('saleMethod').value,paymentReference=$('salePaymentReference').value.trim();if(paid>0&&paymentMethod.toLowerCase()==='airtel money'&&!paymentReference){alert('Enter the Airtel Money transaction reference supplied by the customer.');return}if(paid>0&&paymentMethod.toLowerCase()==='airtel money'&&!$('salePhone').value.trim()){alert('Enter the customer phone number used for the Airtel Money payment.');return}const material=$('saleMaterial').value.trim(),metres=Number($('saleMetres').value||0);if(metres<0||(!material&&metres>0)||(material&&metres<=0)){alert('If you enter material, also enter metres used. Metres cannot be negative.');return}if(material&&metres>stockBalance(branch,material)){alert('Insufficient '+material+' stock in '+branch+'. Available: '+stockBalance(branch,material).toFixed(2)+' m. Receive stock first.');return}const saleId=Date.now(),receipt=$('saleReceipt').value.trim()||'RYS-'+branch.slice(0,1).toUpperCase()+'-'+saleId.toString().slice(-7);const s={id:saleId,clientOperationId:crypto.randomUUID(),cloudSaved:false,branch,material,metres,receipt,date:$('saleDate').value||today(),customer:$('saleCustomer').value.trim(),phone:$('salePhone').value.trim(),product:$('saleProduct').value.trim(),items:[{description:$('saleProduct').value.trim(),qty:1,price:total}],total,paid,method:paymentMethod,paymentReference,notes:$('saleNotes').value.trim(),user:session.label,invoiceNo:'INV-'+branch.slice(0,1).toUpperCase()+'-'+saleId.toString().slice(-7),deliveryNo:'DN-'+branch.slice(0,1).toUpperCase()+'-'+saleId.toString().slice(-7)};db.sales.unshift(s);if(material&&metres>0)db.stockMovements.unshift({id:Date.now()+1,clientOperationId:crypto.randomUUID(),cloudSaved:false,date:s.date,branch,material,metres,type:'use',reason:'Sale '+s.receipt,user:session.label});log('Sale recorded',s.receipt+' • '+s.customer+' • '+money(total));persist();clearSale();renderSales();renderDashboard();renderSearch();if(cloudReady){setCloudStatus('Cloud: syncing…');await syncQueue;if(s.cloudSaved){alert('Transaction saved and confirmed in Raysis cloud. Receipt: '+s.receipt+'. You can now download its Invoice PDF and Delivery Note PDF.');}else{setCloudStatus('Cloud sync pending');alert('Transaction saved on this device, but cloud confirmation has not been received. It remains pending for automatic retry. Receipt: '+s.receipt+'. Do not enter it again.');}}else{setCloudStatus('Cloud: offline');alert('Transaction saved on this device only. Cloud sync is pending until connection is restored. Receipt: '+s.receipt+'. Do not enter it again.');}}
 function clearSale(){['saleReceipt','saleCustomer','salePhone','saleProduct','saleTotal','saleNotes','saleMaterial','saleMetres','salePaymentReference'].forEach(id=>$(id).value='');$('salePaid').value='0';$('saleDate').value=today()}
@@ -1011,6 +1011,57 @@ async function downloadSaleDocument(saleId,kind){
   doc.setDrawColor(...gold);doc.setLineWidth(.8);doc.line(14,footerY-6,196,footerY-6);doc.setTextColor(...grey);doc.setFontSize(8);doc.text('Thank you for choosing Raysis General Dealers.',105,footerY,{align:'center'});
   const safe=(sale.customer||'customer').replace(/[^a-z0-9-_]+/gi,'_');doc.save((isInvoice?'Raysis_Invoice_':'Raysis_Delivery_Note_')+safe+'_'+docNo+'.pdf');
   log((isInvoice?'Invoice':'Delivery note')+' downloaded',docNo+' • '+sale.customer);persist();
+}
+
+
+
+async function downloadPaymentReceipts(saleId){
+ if(!session||!supabaseClient||!cloudReady){alert('Connect to Raysis cloud before downloading payment receipts.');return;}
+ const sale=db.sales.find(x=>Number(x.id)===Number(saleId));
+ if(!sale||!sale.cloudSaved){alert('Cloud-confirmed sale not found.');return;}
+ if(!window.jspdf||!window.jspdf.jsPDF){alert('PDF generator could not load. Refresh while connected and try again.');return;}
+ const {data:payments,error}=await supabaseClient.from('payments').select('id,amount,payment_method,payment_date,reference_number,notes').eq('sale_id',Number(saleId)).order('payment_date',{ascending:true}).order('id',{ascending:true});
+ if(error){alert('Could not load payment records: '+error.message);return;}
+ if(!payments||!payments.length){alert('No recorded payments exist for this sale. No receipt can be issued.');return;}
+ const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a5'}),navy=[7,86,166],gold=[245,196,0],grey=[100,116,139];
+ let cumulative=0;
+ payments.forEach((p,index)=>{
+  if(index)doc.addPage('a5','portrait');
+  cumulative+=Number(p.amount)||0;
+  const balance=Math.max(0,Number(sale.total)-cumulative);
+  const branchCode=String(sale.branch||'').slice(0,1).toUpperCase();
+  const receiptNo='RCP-'+branchCode+'-'+String(p.id).padStart(7,'0');
+  doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(18);
+  doc.text('RAYSIS GENERAL DEALERS',doc.internal.pageSize.getWidth()/2,17,{align:'center'});
+  doc.setFont('helvetica','italic');doc.setFontSize(8);doc.text('QUALITY PRINTING, QUALITY BRANDS',doc.internal.pageSize.getWidth()/2,23,{align:'center'});
+  doc.setDrawColor(...gold);doc.setLineWidth(1.2);doc.line(10,29,doc.internal.pageSize.getWidth()-10,29);
+  doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('PAYMENT RECEIPT',10,41);
+  doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(35,45,58);
+  doc.text('Receipt No: '+receiptNo,10,51);
+  doc.text('Date: '+new Date(p.payment_date).toLocaleString(),10,58);
+  doc.text('Branch: '+String(sale.branch||'-'),10,65);
+  doc.text('Customer: '+String(sale.customer||'-'),10,76);
+  doc.text('Customer phone: '+String(sale.phone||'-'),10,83);
+  doc.text('Sale reference: '+String(sale.receipt||'-'),10,90);
+  doc.text('Invoice reference: '+String(sale.invoiceNo||'-'),10,97);
+  doc.setFillColor(...navy);doc.rect(10,107,doc.internal.pageSize.getWidth()-20,9,'F');
+  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.text('PAYMENT DETAILS',14,113);
+  doc.setTextColor(35,45,58);doc.setFont('helvetica','normal');
+  doc.text('Amount received: '+money(p.amount),14,127);
+  doc.text('Payment method: '+String(p.payment_method||'-'),14,135);
+  doc.text('Payment reference: '+String(p.reference_number||'Not provided'),14,143);
+  doc.setDrawColor(220,228,237);doc.line(10,151,doc.internal.pageSize.getWidth()-10,151);
+  doc.setFont('helvetica','normal');doc.text('Sale total: '+money(sale.total),14,162);
+  doc.text('Total received to date: '+money(cumulative),14,170);
+  doc.setFont('helvetica','bold');doc.setTextColor(...navy);doc.text('Balance remaining: '+money(balance),14,180);
+  doc.setFont('helvetica','normal');doc.setTextColor(...grey);doc.setFontSize(8);
+  doc.text('This receipt confirms the payment listed above.',doc.internal.pageSize.getWidth()/2,194,{align:'center'});
+  doc.setDrawColor(...gold);doc.line(10,200,doc.internal.pageSize.getWidth()-10,200);
+  doc.text('Thank you for choosing Raysis General Dealers.',doc.internal.pageSize.getWidth()/2,207,{align:'center'});
+ });
+ const safe=(sale.customer||'customer').replace(/[^a-z0-9-_]+/gi,'_');
+ doc.save('Raysis_Payment_Receipts_'+safe+'_'+sale.receipt+'.pdf');
+ log('Payment receipts downloaded',payments.length+' receipt(s) • '+sale.customer);persist();
 }
 
 
