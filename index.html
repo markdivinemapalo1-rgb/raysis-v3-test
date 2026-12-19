@@ -985,11 +985,28 @@ async function downloadSaleDocument(saleId,kind){
   }
   const footerY=Math.min(280,Math.max(y+18,270));
   if(isInvoice){
-    doc.setTextColor(...black);doc.setFont('helvetica','normal');doc.setFontSize(8.4);
-    const addressLines=doc.splitTextToSize(branchDetails.address,182);
-    doc.text(addressLines,105,footerY-23,{align:'center'});
-    doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.text('Tel: '+branchDetails.phone,105,footerY-16,{align:'center'});
-    doc.setFont('helvetica','normal');doc.text('Email: '+branchDetails.email,105,footerY-11,{align:'center'});
+    const contactY=footerY-15,iconSize=3.1,gap=2.2,groupGap=5;
+    doc.setFont('helvetica','normal');doc.setFontSize(6.2);doc.setTextColor(...black);
+    const contactItems=[
+      {kind:'pin',text:branchDetails.address},
+      {kind:'phone',text:branchDetails.phone},
+      {kind:'mail',text:branchDetails.email}
+    ];
+    const widths=contactItems.map(item=>doc.getTextWidth(item.text));
+    const totalWidth=widths.reduce((a,b)=>a+b,0)+contactItems.length*(iconSize+gap)+2*groupGap;
+    let x=(210-totalWidth)/2;
+    contactItems.forEach((item,index)=>{
+      const ix=x,iy=contactY-2.1;
+      doc.setDrawColor(...navy);doc.setLineWidth(.35);
+      if(item.kind==='pin'){
+        doc.circle(ix+1.5,iy+1.1,1.15,'S');doc.line(ix+.75,iy+1.9,ix+1.5,iy+3.1);doc.line(ix+2.25,iy+1.9,ix+1.5,iy+3.1);doc.circle(ix+1.5,iy+1.1,.32,'S');
+      }else if(item.kind==='phone'){
+        doc.setLineWidth(.75);doc.line(ix+.5,iy+.3,ix+1.1,iy+1.0);doc.line(ix+1.1,iy+1.0,ix+.8,iy+1.5);doc.line(ix+.8,iy+1.5,ix+1.8,iy+2.5);doc.line(ix+1.8,iy+2.5,ix+2.3,iy+2.2);doc.line(ix+2.3,iy+2.2,ix+2.9,iy+2.8);
+      }else{
+        doc.rect(ix,iy+.5,3.1,2.1);doc.line(ix,iy+.5,ix+1.55,iy+1.7);doc.line(ix+3.1,iy+.5,ix+1.55,iy+1.7);
+      }
+      x+=iconSize+gap;doc.text(item.text,x,contactY);x+=widths[index]+groupGap;
+    });
   }
   doc.setDrawColor(...gold);doc.setLineWidth(.8);doc.line(14,footerY-6,196,footerY-6);doc.setTextColor(...grey);doc.setFontSize(8);doc.text('Thank you for choosing Raysis General Dealers.',105,footerY,{align:'center'});
   const safe=(sale.customer||'customer').replace(/[^a-z0-9-_]+/gi,'_');doc.save((isInvoice?'Raysis_Invoice_':'Raysis_Delivery_Note_')+safe+'_'+docNo+'.pdf');
