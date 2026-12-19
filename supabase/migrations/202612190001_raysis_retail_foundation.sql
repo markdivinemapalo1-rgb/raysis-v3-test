@@ -61,7 +61,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS retail_devices_serial_uidx
 
 -- Prevent an IMEI from being duplicated across either IMEI column.
 CREATE OR REPLACE FUNCTION public.raysis_validate_retail_device_identifiers()
-RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE v_imei1 text; v_imei2 text; v_conflict boolean;
 BEGIN
   v_imei1 := NULLIF(regexp_replace(COALESCE(NEW.imei1,''), '[^0-9]', '', 'g'), '');
