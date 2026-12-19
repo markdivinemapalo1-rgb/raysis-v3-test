@@ -350,7 +350,7 @@ RETURNS TABLE (
   reference_number text,reconciliation_status text,received_by uuid,verified_by uuid,
   verified_by_name text,verified_at timestamptz,verification_note text,notes text
 ) LANGUAGE plpgsql SECURITY DEFINER SET search_path=public
-AS $
+AS $$
 DECLARE v_profile public.profiles%ROWTYPE;
 BEGIN
   SELECT * INTO v_profile FROM public.profiles WHERE id=auth.uid();
@@ -368,12 +368,12 @@ BEGIN
   WHERE lower(btrim(p.payment_method))='airtel money'
     AND (v_profile.role='ceo' OR s.branch_name=v_profile.branch_name)
   ORDER BY p.id DESC;
-END; $;
+END; $$;
 
 CREATE OR REPLACE FUNCTION public.raysis_set_airtel_reconciliation(
   p_payment_id bigint,p_status text,p_note text DEFAULT ''
 ) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public
-AS $
+AS $$
 DECLARE v_profile public.profiles%ROWTYPE; v_branch text;
 BEGIN
   SELECT * INTO v_profile FROM public.profiles WHERE id=auth.uid();
@@ -399,7 +399,7 @@ BEGIN
     verified_at=CASE WHEN p_status='verified' THEN now() ELSE NULL END,
     verification_note=NULLIF(btrim(COALESCE(p_note,'')),'')
   WHERE id=p_payment_id;
-END; $;
+END; $$;
 REVOKE ALL ON FUNCTION public.raysis_list_airtel_reconciliation() FROM PUBLIC,anon;
 REVOKE ALL ON FUNCTION public.raysis_set_airtel_reconciliation(bigint,text,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.raysis_list_airtel_reconciliation() TO authenticated;
