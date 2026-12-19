@@ -927,11 +927,11 @@ async function downloadSaleDocument(saleId,kind){
   }catch(e){console.warn('Impact heading could not be rendered:',e);}
   if(!headingDrawn){doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(23);doc.text('RAYSIS GENERAL DEALERS',50,19);}
   doc.setTextColor(...navy);doc.setFont('helvetica','italic');doc.setFontSize(9.2);doc.text('QUALITY PRINTING, QUALITY BRANDS',105,27,{align:'center'});
-  doc.setTextColor(...black);doc.setFont('helvetica','normal');doc.setFontSize(7.1);
+  doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(8.2);doc.text('OUR SERVICES',50,35);
+  doc.setFont('helvetica','normal');doc.setFontSize(7.3);doc.setTextColor(...black);
+  const serviceLines=doc.splitTextToSize('Banners & Stickers  •  DTF & T-Shirt Printing  •  Embroidery  •  Vehicle & Shop Branding  •  Business & Wedding Cards  •  Large-Format Printing  •  Workwear & Reflectors',112);
+  doc.text(serviceLines,50,40);
   const branchDetails=branchBusinessDetails(sale.branch);
-  doc.text(branchDetails.address,50,33);
-  doc.text('Tel: '+branchDetails.phone,50,37);
-  doc.text('Email: '+branchDetails.email,50,41);
   if(isInvoice){
     try{
       const qr=await raysisProfileQrDataURL();
@@ -977,13 +977,13 @@ async function downloadSaleDocument(saleId,kind){
   }
   const footerY=Math.min(280,Math.max(y+18,270));
   if(isInvoice){
-    doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(6.4);
-    doc.text('OUR SERVICES',105,footerY-15,{align:'center'});
-    doc.setFont('helvetica','normal');doc.setFontSize(6.1);doc.setTextColor(...grey);
-    doc.text('Banners & Stickers  •  DTF & T-Shirt Printing  •  Embroidery  •  Vehicle & Shop Branding',105,footerY-11,{align:'center'});
-    doc.text('Business & Wedding Cards  •  Large-Format Printing  •  Workwear & Reflectors',105,footerY-8.5,{align:'center'});
+    doc.setTextColor(...black);doc.setFont('helvetica','normal');doc.setFontSize(8.4);
+    const addressLines=doc.splitTextToSize(branchDetails.address,182);
+    doc.text(addressLines,105,footerY-23,{align:'center'});
+    doc.setFont('helvetica','bold');doc.setFontSize(8.5);doc.text('Tel: '+branchDetails.phone,105,footerY-16,{align:'center'});
+    doc.setFont('helvetica','normal');doc.text('Email: '+branchDetails.email,105,footerY-11,{align:'center'});
   }
-  doc.setDrawColor(...gold);doc.setLineWidth(.8);doc.line(14,footerY-6,196,footerY-6);doc.setTextColor(...grey);doc.setFontSize(8);doc.text('Thank you for choosing Raysis Printing House.',105,footerY,{align:'center'});
+  doc.setDrawColor(...gold);doc.setLineWidth(.8);doc.line(14,footerY-6,196,footerY-6);doc.setTextColor(...grey);doc.setFontSize(8);doc.text('Thank you for choosing Raysis General Dealers.',105,footerY,{align:'center'});
   const safe=(sale.customer||'customer').replace(/[^a-z0-9-_]+/gi,'_');doc.save((isInvoice?'Raysis_Invoice_':'Raysis_Delivery_Note_')+safe+'_'+docNo+'.pdf');
   log((isInvoice?'Invoice':'Delivery note')+' downloaded',docNo+' • '+sale.customer);persist();
 }
