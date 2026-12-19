@@ -82,3 +82,12 @@ No production records, existing user accounts, V2 code, or live financial record
 - Added a refresh action that reloads the retail datasets.
 - Commit: `c190aa07f607182ba736de9e796e79ee6c7969f4`.
 - Code-only change; requires the V3 retail migration and browser verification.
+
+
+## Retail supplier stock receiving
+
+- Added a branch-scoped **Receive** action to accessory stock lines.
+- Receiving requires a positive whole-number quantity, supplier invoice/delivery reference, optional notes and explicit confirmation.
+- The action records the movement through `raysis_adjust_retail_accessory_stock` with movement type `purchase`; it does not directly edit stock quantities in the browser.
+- Branch authorization and non-negative stock enforcement remain in the database RPC. The movement appears in recent stock history.
+- This is a stock receipt record only; supplier master records, purchase orders, cost allocation and supplier balances remain future work.
