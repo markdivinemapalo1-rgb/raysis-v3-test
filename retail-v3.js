@@ -207,8 +207,14 @@ async function saveRetailSale(){
  const total=items.reduce((s,x)=>s+x.quantity*x.unit_price,0),paid=Number($r('rSalePaid').value);
  if(!Number.isFinite(paid)||paid<0||paid>total){alert('Amount paid must be between zero and the sale total.');return}
  if(!confirm('Save retail sale for '+cashR(total)+'?'))return;
- const {data,error}=await supabaseClient.rpc('raysis_create_retail_sale',{p_branch_name:branch,p_customer_name:$r('rSaleCustomer').value.trim(),p_customer_phone:$r('rSalePhone').value.trim(),p_items:items,p_amount_paid:paid,p_payment_method:$r('rSaleMethod').value,p_payment_reference:$r('rSaleReference').value.trim(),p_notes:$r('rSaleNotes').value.trim()});
- if(error){alert('Retail sale failed: '+error.message);return}
+ const payload={p_branch_name:branch,p_customer_name:$r('rSaleCustomer').value.trim(),p_customer_phone:$r('rSalePhone').value.trim(),p_items:items,p_amount_paid:paid,p_payment_method:$r('rSaleMethod').value,p_payment_reference:$r('rSaleReference').value.trim(),p_notes:$r('rSaleNotes').value.trim()};
+ const pendingKey='raysis_retail_sale_pending';let pending=null;try{pending=JSON.parse(localStorage.getItem(pendingKey)||'null')}catch(_){}
+ if(!pending||JSON.stringify(pending.payload)!==JSON.stringify(payload)){pending={payload,operationId:crypto.randomUUID()};localStorage.setItem(pendingKey,JSON.stringify(pending))}
+ $r('retailSaveSale').disabled=true;
+ const {data,error}=await supabaseClient.rpc('raysis_create_retail_sale',{...payload,p_client_operation_id:pending.operationId});
+ $r('retailSaveSale').disabled=false;
+ if(error){alert('Retail sale failed: '+error.message+' If this was a connection interruption, retry without changing the sale to safely reuse its operation ID.');return}
+ localStorage.removeItem(pendingKey);
  $r('rSaleLines').innerHTML='';toggleR('retailSaleForm',false);await loadRetail();alert('Retail sale saved. Sale record #'+data+' is available in the main sales register.');
 }
 function fillRetailRepairSelects(){
