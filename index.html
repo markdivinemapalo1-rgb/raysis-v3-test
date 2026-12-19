@@ -948,13 +948,13 @@ async function downloadSaleDocument(saleId,kind){
     }catch(qrError){console.warn('Raysis profile QR could not be embedded:',qrError);}
   }
   doc.setDrawColor(...gold);doc.setLineWidth(1.6);doc.line(14,56,196,56);
-  doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(isInvoice?'INVOICE':'DELIVERY NOTE',14,68);
   const docNo=isInvoice?(sale.invoiceNo||'INV-'+String(sale.id).slice(-7)):(sale.deliveryNo||'DN-'+String(sale.id).slice(-7));
-  doc.setTextColor(...black);doc.setFontSize(9);doc.text('Document No: '+docNo,196,58,{align:'right'});doc.text('Date: '+(sale.date||today()),196,64,{align:'right'});
-  doc.setFont('helvetica','bold');doc.text('CUSTOMER DETAILS',14,75);doc.setFont('helvetica','normal');doc.text('Name: '+(sale.customer||'-'),14,82);doc.text('Contact: '+(sale.phone||'-'),14,88);doc.text('Branch: '+(sale.branch||'-'),14,94);
-  if(sale.quoteNumber)doc.text('Quotation reference: '+sale.quoteNumber,14,100);
+  doc.setTextColor(...black);doc.setFontSize(9);doc.text('Document No: '+docNo,196,64,{align:'right'});doc.text('Date: '+(sale.date||today()),196,70,{align:'right'});
+  doc.setTextColor(...navy);doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(isInvoice?'INVOICE':'DELIVERY NOTE',14,70);
+  doc.setFont('helvetica','bold');doc.setFontSize(9);doc.text('CUSTOMER DETAILS',14,81);doc.setFont('helvetica','normal');doc.text('Name: '+(sale.customer||'-'),14,88);doc.text('Contact: '+(sale.phone||'-'),14,94);doc.text('Branch: '+(sale.branch||'-'),14,100);
+  if(sale.quoteNumber)doc.text('Quotation reference: '+sale.quoteNumber,14,106);
   const items=(sale.items&&sale.items.length?sale.items:[{description:sale.product||'Goods / services',qty:1,price:Number(sale.total)||0}]);
-  let y=sale.quoteNumber?112:106;doc.setFillColor(...navy);doc.rect(14,y,182,9,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(8);doc.text('DESCRIPTION',18,y+6);doc.text('QTY',126,y+6);doc.text('UNIT PRICE',148,y+6);doc.text('AMOUNT',192,y+6,{align:'right'});
+  let y=sale.quoteNumber?118:112;doc.setFillColor(...navy);doc.rect(14,y,182,9,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(8);doc.text('DESCRIPTION',18,y+6);doc.text('QTY',126,y+6);doc.text('UNIT PRICE',148,y+6);doc.text('AMOUNT',192,y+6,{align:'right'});
   y+=9;doc.setTextColor(...black);doc.setFont('helvetica','normal');
   items.forEach((item,index)=>{const desc=doc.splitTextToSize(String(item.description||''),100);const h=Math.max(9,desc.length*4.5+4);if(y+h>255){doc.addPage();y=20;}doc.setDrawColor(220,228,237);doc.line(14,y+h,196,y+h);doc.text(desc,18,y+6);doc.text(String(item.qty||1),126,y+6);doc.text(money(Number(item.price)||0),148,y+6);doc.text(money((Number(item.qty)||1)*(Number(item.price)||0)),192,y+6,{align:'right'});y+=h;});
   y+=8;const total=Number(sale.total)||0,paid=Number(sale.paid)||0,balance=Math.max(0,total-paid);
