@@ -134,3 +134,5 @@ No production records, existing user accounts, V2 code, or live financial record
 - Added branch-scoped repair intake and status updates, repair audit trigger, default 12-month handset warranty calculation, and warranty expiry display.
 - Retail sales/repair UI and SQL are committed but not production tested. The migration depends on retail foundation, supplier purchasing, and handset purchasing migrations being applied first to isolated V3 staging. No database migration was applied by the Pages deployment.
 - Retail sale UI supports one item per line; serialized handsets are sold individually. Refunds/returns, handset transfers, warranty claims/repair cost accounting and automated warranty notifications remain future work.
+
+- Retail sale UI now persists the operation UUID and exact submitted payload in browser storage before RPC submission; retrying an unchanged sale after a connection interruption reuses the same UUID, preventing duplicate sale/payment records. A changed payload is treated as a new sale.
