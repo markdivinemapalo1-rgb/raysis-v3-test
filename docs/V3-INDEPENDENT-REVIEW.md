@@ -91,3 +91,12 @@ No production records, existing user accounts, V2 code, or live financial record
 - The action records the movement through `raysis_adjust_retail_accessory_stock` with movement type `purchase`; it does not directly edit stock quantities in the browser.
 - Branch authorization and non-negative stock enforcement remain in the database RPC. The movement appears in recent stock history.
 - This is a stock receipt record only; supplier master records, purchase orders, cost allocation and supplier balances remain future work.
+
+
+## Supplier register and accessory purchasing (V3 staging build)
+
+- Added additive staging migration `202612200003_raysis_v3_retail_purchasing.sql` for supplier master records, purchase headers and purchase line items.
+- Added `raysis_receive_retail_purchase`, a SECURITY DEFINER transaction that validates the caller's role/branch, validates supplier and active non-phone catalogue items, writes the purchase and line items, and records each stock increase through the existing stock movement RPC. Purchase header and stock receipt commit or roll back together.
+- Added the retail UI supplier register (CEO-managed), branch-scoped purchase receiving form, and recent purchase list.
+- Migration is committed but has **not** been applied to Supabase staging by this code deployment. Apply it only to project `ltudsfdtaruxsrmgrpaw` after reviewing the SQL; the website workflow deploys frontend code only.
+- Current purchase UI records one accessory/electronics product line per purchase submission. Multi-line purchase entry, supplier balances/payables, handset receiving linked to purchase lines, purchase void/reversal and full accounting integration remain future work.
