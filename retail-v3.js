@@ -77,7 +77,9 @@ async function loadRetail(){
    supabaseClient.from('retail_products').select('*').eq('active',true).order('brand').order('model'),
    supabaseClient.from('retail_devices').select('*').order('id',{ascending:false}),
    supabaseClient.from('retail_accessory_stock').select('*,retail_products(brand,model,sku,product_type)').order('branch_name'),
-   supabaseClient.from('retail_stock_movements').select('*').order('id',{ascending:false}).limit(50)
+   supabaseClient.from('retail_stock_movements').select('*').order('id',{ascending:false}).limit(50),
+   supabaseClient.from('retail_suppliers').select('*').eq('active',true).order('supplier_name'),
+   supabaseClient.from('retail_purchases').select('*').order('id',{ascending:false}).limit(50)
   ]);
   for(const x of [p,d,s,m,sup,pur])if(x.error)throw x.error;
   products=p.data||[];devices=d.data||[];stocks=s.data||[];movements=m.data||[];suppliers=sup.data||[];purchases=pur.data||[];retailLoaded=true;renderRetail();
