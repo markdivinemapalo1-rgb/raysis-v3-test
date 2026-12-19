@@ -56,3 +56,10 @@ Static review of the current V3 staging HTML/JavaScript, GitHub Pages deployment
 ## Safety boundary
 
 No production records, existing user accounts, V2 code, or live financial records were modified by this review.
+
+### Follow-up fix (2026-12-19)
+
+- Updated `downloadSaleDocument()` to recover a requested sale from the authenticated staging Supabase `sales` table when the in-memory list no longer contains it. The recovered row is mapped into the same document data shape and cached locally for subsequent actions.
+- Replaced the generic missing-transaction alert with a more useful message, and report cloud retrieval errors explicitly.
+- Commit: `c88f941a141a63622617dc3ed384386a9a1d3ae9`.
+- This is a code-level recovery path only; it still requires the staging deployment and browser test with a known sale before being marked verified.
