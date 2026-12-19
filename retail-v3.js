@@ -4,7 +4,7 @@
 const $r=id=>document.getElementById(id);
 const escR=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cashR=v=>'K'+(Number(v)||0).toLocaleString('en-ZM',{minimumFractionDigits:2,maximumFractionDigits:2});
-let products=[],devices=[],stocks=[],retailLoaded=false;
+let products=[],devices=[],stocks=[],movements=[],retailLoaded=false;
 function retailBranch(){return window.session?.branch==='All'?'Mansa':(window.session?.branch||'Mansa')}
 function retailIsCeo(){return window.session?.role==='ceo'}
 function ensureRetailUI(){
@@ -41,7 +41,7 @@ function ensureRetailUI(){
   <div class="field"><label>Accessory product</label><select id="rsProduct"></select></div><div class="field"><label>Branch</label><select id="rsBranch"><option>Mansa</option><option>Chinsali</option></select></div><div class="field"><label>Opening quantity</label><input id="rsQty" type="number" min="0" step="1" value="0"></div>
   <div class="field"><label>Reorder level</label><input id="rsReorder" type="number" min="0" step="1" value="2"></div><div class="field"><label>Unit cost (K)</label><input id="rsCost" type="number" min="0" step=".01" value="0"></div><div class="field"><label>Selling price (K)</label><input id="rsPrice" type="number" min="0" step=".01" value="0"></div>
   <div class="actions span3"><button id="retailSaveStock">Save stock line</button><button class="secondary" id="retailCancelStock">Cancel</button></div>
- </div><div class="tablewrap" id="retailStocksTable"></div></div>`;
+ </div><div class="tablewrap" id="retailStocksTable"></div></div><div class="panel"><div class="panel-head"><h2>Recent stock movements</h2><button class="secondary" id="retailRefreshMovements">Refresh</button></div><div class="tablewrap" id="retailMovementsTable"></div></div>`;
  main.appendChild(s);
  if(!retailIsCeo()){$r('retailAddProductBtn').style.display='none';}
  $r('retailAddProductBtn').onclick=()=>toggleR('retailProductForm');
@@ -51,7 +51,7 @@ function ensureRetailUI(){
  $r('retailCancelProduct').onclick=()=>toggleR('retailProductForm',false);
  $r('retailCancelDevice').onclick=()=>toggleR('retailDeviceForm',false);
  $r('retailCancelStock').onclick=()=>toggleR('retailStockForm',false);
- $r('retailSaveProduct').onclick=saveRProduct;$r('retailSaveDevice').onclick=saveRDevice;$r('retailSaveStock').onclick=saveRStock;
+ $r('retailSaveProduct').onclick=saveRProduct;$r('retailSaveDevice').onclick=saveRDevice;$r('retailSaveStock').onclick=saveRStock;$r('retailRefreshMovements').onclick=loadRetail;
 }
 function toggleR(id,on){const e=$r(id);if(e)e.style.display=(on===undefined?(e.style.display==='none'?'grid':'none'):(on?'grid':'none'))}
 function showRetailPage(){ensureRetailUI();document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$r('retail').classList.add('active');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page==='retail'));loadRetail()}
@@ -59,13 +59,14 @@ async function loadRetail(){
  if(!window.supabaseClient||!window.session){$r('retailProductsTable').innerHTML='<p class="empty">Sign in to load retail data.</p>';return}
  ['rdBranch','rsBranch'].forEach(id=>{$r(id).disabled=!retailIsCeo();if(!retailIsCeo())$r(id).value=retailBranch();});
  try{
-  const [p,d,s]=await Promise.all([
+  const [p,d,s,m]=await Promise.all([
    supabaseClient.from('retail_products').select('*').eq('active',true).order('brand').order('model'),
    supabaseClient.from('retail_devices').select('*').order('id',{ascending:false}),
-   supabaseClient.from('retail_accessory_stock').select('*,retail_products(brand,model,sku,product_type)').order('branch_name')
+   supabaseClient.from('retail_accessory_stock').select('*,retail_products(brand,model,sku,product_type)').order('branch_name'),
+   supabaseClient.from('retail_stock_movements').select('*').order('id',{ascending:false}).limit(50)
   ]);
-  for(const x of [p,d,s])if(x.error)throw x.error;
-  products=p.data||[];devices=d.data||[];stocks=s.data||[];retailLoaded=true;renderRetail();
+  for(const x of [p,d,s,m])if(x.error)throw x.error;
+  products=p.data||[];devices=d.data||[];stocks=s.data||[];movements=m.data||[];retailLoaded=true;renderRetail();
  }catch(e){console.error(e);$r('retailProductsTable').innerHTML='<p class="note">Retail database is not ready yet. Apply the staging migration in supabase/migrations before using this module. '+escR(e.message)+'</p>'}
 }
 function fillRSelects(){
@@ -79,6 +80,7 @@ function renderRetail(){
  $r('retailProductsTable').innerHTML=products.length?'<table><thead><tr><th>Type</th><th>Brand / model</th><th>Variant</th><th>RAM / storage</th><th>Colour</th><th>SKU</th></tr></thead><tbody>'+products.map(p=>'<tr><td>'+escR(p.product_type)+'</td><td><b>'+escR(p.brand)+'</b> '+escR(p.model)+'</td><td>'+escR(p.variant)+'</td><td>'+escR([p.ram,p.storage].filter(Boolean).join(' / '))+'</td><td>'+escR(p.colour)+'</td><td>'+escR(p.sku)+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">No catalogue items yet.</p>';
  $r('retailDevicesTable').innerHTML=devices.length?'<table><thead><tr><th>Inventory ID</th><th>Phone</th><th>IMEI 1 / 2</th><th>Serial</th><th>Branch</th><th>Cost / price</th><th>Status</th></tr></thead><tbody>'+devices.map(d=>'<tr><td>'+escR(d.inventory_code)+'</td><td>'+escR(d.brand_snapshot+' '+d.model_snapshot+' '+[d.ram,d.storage,d.colour].filter(Boolean).join(' / '))+'</td><td>'+escR(d.imei1)+'<br>'+escR(d.imei2)+'</td><td>'+escR(d.manufacturer_serial)+'</td><td>'+escR(d.branch_name)+'</td><td>'+cashR(d.purchase_cost)+' / '+cashR(d.selling_price)+'</td><td><span class="tag">'+escR(d.status)+'</span></td></tr>').join('')+'</tbody></table>':'<p class="empty">No phones received yet.</p>';
  $r('retailStocksTable').innerHTML=stocks.length?'<table><thead><tr><th>Product</th><th>Branch</th><th>Quantity</th><th>Reorder at</th><th>Cost / price</th><th>Stock alert</th><th>Action</th></tr></thead><tbody>'+stocks.map(s=>'<tr><td>'+escR((s.retail_products?.brand||'')+' '+(s.retail_products?.model||''))+'</td><td>'+escR(s.branch_name)+'</td><td>'+s.quantity+'</td><td>'+s.reorder_level+'</td><td>'+cashR(s.unit_cost)+' / '+cashR(s.selling_price)+'</td><td>'+(s.quantity<=s.reorder_level?'<span class="tag unpaid">Low stock</span>':'<span class="tag paid">OK</span>')+'</td><td><button class="small secondary" onclick="window.adjustRetailStock('+Number(s.product_id)+',\''+s.branch_name+'\')">Adjust</button></td></tr>').join('')+'</tbody></table>':'<p class="empty">No accessory stock lines yet.</p>';
+ $r('retailMovementsTable').innerHTML=movements.length?'<table><thead><tr><th>Date</th><th>Product</th><th>Branch</th><th>Movement</th><th>Change</th><th>Balance after</th><th>Reference</th></tr></thead><tbody>'+movements.map(m=>{const p=products.find(x=>Number(x.id)===Number(m.product_id));return '<tr><td>'+escR(m.created_at?new Date(m.created_at).toLocaleString():'-')+'</td><td>'+escR(p?(p.brand+' '+p.model):('Product #'+m.product_id))+'</td><td>'+escR(m.branch_name)+'</td><td>'+escR(m.movement_type)+'</td><td>'+((Number(m.quantity_change)>0?'+':'')+Number(m.quantity_change))+'</td><td>'+Number(m.quantity_after)+'</td><td>'+escR(m.reference||'-')+'</td></tr>'}).join('')+'</tbody></table>':'<p class="empty">No stock movements recorded yet.</p>';
  fillRSelects();
 }
 async function adjustRetailStock(productId,branch){
