@@ -325,7 +325,7 @@ footer{text-align:center;color:#8492a6;font-size:11px;padding:18px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-const KEY='raysis_v2_data_1';
+const KEY='raysis_v3_staging_data_1';
 const SUPABASE_PUBLISHABLE_KEY='__SUPABASE_STAGING_PUBLISHABLE_KEY__';
 const PROJECT_URL='__SUPABASE_STAGING_URL__';
 let db={sales:[],quotes:[],audit:[],stockMovements:[]},session=null,lastQuote=null,supabaseClient=null,syncQueue=Promise.resolve(),cloudReady=false,cloudReachable=null,connectivityTimer=null,offlineMode=false,reconnecting=false,syncRetryTimer=null,syncRetryAttempt=0;
@@ -344,12 +344,12 @@ async function activateSession(user,allowOffline=false){
  let profile=null;
  const {data:remoteProfile,error:pe}=await supabaseClient.from('profiles').select('full_name,role,branch_name').eq('id',user.id).single();
  if(pe){
-  let cached=null;try{cached=JSON.parse(localStorage.getItem('raysis_profile_'+user.id)||'null')}catch(e){}
+  let cached=null;try{cached=JSON.parse(localStorage.getItem('raysis_v3_staging_profile_'+user.id)||'null')}catch(e){}
   if(!allowOffline||!cached)throw pe;
   profile=cached;offlineMode=true;cloudReady=false;
  }else{
   profile=remoteProfile;offlineMode=false;
-  if(profile)localStorage.setItem('raysis_profile_'+user.id,JSON.stringify(profile));
+  if(profile)localStorage.setItem('raysis_v3_staging_profile_'+user.id,JSON.stringify(profile));
  }
  if(!profile||!['ceo','branch_user'].includes(profile.role))throw new Error('Your Raysis profile is not configured. Contact the CEO.');
  session={userId:user.id,email,role:profile.role,branch:profile.role==='ceo'?'All':profile.branch_name,label:profile.full_name||email};
