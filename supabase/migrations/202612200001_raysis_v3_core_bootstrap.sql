@@ -192,6 +192,12 @@ BEGIN
     v_new:=to_jsonb(NEW); v_branch:=v_new->>'branch_name';
     v_id:=COALESCE(v_new->>'id',v_new->>'receipt_number',v_new->>'quotation_number');
   END IF;
+  -- Child financial documents inherit branch ownership from their parent sale.
+  IF v_branch IS NULL AND TG_TABLE_NAME IN ('payments','invoices','delivery_notes') THEN
+    SELECT s.branch_name INTO v_branch
+    FROM public.sales s
+    WHERE s.id::text=COALESCE(v_new->>'sale_id',v_old->>'sale_id');
+  END IF;
   INSERT INTO public.audit_logs(actor_id,branch_name,table_name,record_id,action,old_data,new_data)
   VALUES(auth.uid(),v_branch,TG_TABLE_NAME,v_id,TG_OP,v_old,v_new);
   IF TG_OP='DELETE' THEN RETURN OLD; END IF;
@@ -201,7 +207,7 @@ END; $$;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['sales','quotations','payments','stock_movements','correction_requests'] LOOP
+  FOREACH t IN ARRAY ARRAY['sales','quotations','payments','invoices','delivery_notes','stock_movements','correction_requests'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS raysis_audit_%I ON public.%I',t,t);
     EXECUTE format('CREATE TRIGGER raysis_audit_%I AFTER INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.capture_raysis_audit()',t,t);
   END LOOP;
@@ -322,6 +328,77 @@ BEGIN
 END; $$;
 REVOKE ALL ON FUNCTION public.convert_quotation_to_sale(bigint,numeric,text,text,text,text) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.convert_quotation_to_sale(bigint,numeric,text,text,text,text) TO authenticated;
+
+-- Airtel Money reconciliation RPCs used by the existing V3 app.
+CREATE INDEX IF NOT EXISTS payments_airtel_reconciliation_status_idx
+  ON public.payments(reconciliation_status,sale_id)
+  WHERE lower(btrim(payment_method))='airtel money';
+CREATE UNIQUE INDEX IF NOT EXISTS payments_airtel_reference_uidx
+  ON public.payments(lower(btrim(reference_number)))
+  WHERE lower(btrim(payment_method))='airtel money'
+    AND NULLIF(btrim(reference_number),'') IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.raysis_list_airtel_reconciliation()
+RETURNS TABLE (
+  payment_id bigint,sale_id bigint,receipt_number text,branch_name text,
+  transaction_date date,customer_name text,customer_phone text,amount numeric,
+  reference_number text,reconciliation_status text,received_by uuid,verified_by uuid,
+  verified_by_name text,verified_at timestamptz,verification_note text,notes text
+) LANGUAGE plpgsql SECURITY DEFINER SET search_path=public
+AS $
+DECLARE v_profile public.profiles%ROWTYPE;
+BEGIN
+  SELECT * INTO v_profile FROM public.profiles WHERE id=auth.uid();
+  IF NOT FOUND OR v_profile.role NOT IN ('ceo','branch_user') THEN
+    RAISE EXCEPTION 'Authenticated Raysis profile required';
+  END IF;
+  RETURN QUERY
+  SELECT p.id,s.id,s.receipt_number,s.branch_name,s.transaction_date,s.customer_name,
+    COALESCE(p.customer_phone,s.customer_phone,''),p.amount,COALESCE(p.reference_number,''),
+    p.reconciliation_status,p.received_by,p.verified_by,COALESCE(v.full_name,''),
+    p.verified_at,p.verification_note,p.notes
+  FROM public.payments p
+  JOIN public.sales s ON s.id=p.sale_id
+  LEFT JOIN public.profiles v ON v.id=p.verified_by
+  WHERE lower(btrim(p.payment_method))='airtel money'
+    AND (v_profile.role='ceo' OR s.branch_name=v_profile.branch_name)
+  ORDER BY p.id DESC;
+END; $;
+
+CREATE OR REPLACE FUNCTION public.raysis_set_airtel_reconciliation(
+  p_payment_id bigint,p_status text,p_note text DEFAULT ''
+) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public
+AS $
+DECLARE v_profile public.profiles%ROWTYPE; v_branch text;
+BEGIN
+  SELECT * INTO v_profile FROM public.profiles WHERE id=auth.uid();
+  IF NOT FOUND OR v_profile.role NOT IN ('ceo','branch_user') THEN
+    RAISE EXCEPTION 'Authenticated Raysis profile required';
+  END IF;
+  IF p_status NOT IN ('unverified','verified','disputed') THEN
+    RAISE EXCEPTION 'Invalid reconciliation status';
+  END IF;
+  SELECT s.branch_name INTO v_branch
+  FROM public.payments p JOIN public.sales s ON s.id=p.sale_id
+  WHERE p.id=p_payment_id AND lower(btrim(p.payment_method))='airtel money'
+  FOR UPDATE OF p;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Airtel Money payment not found'; END IF;
+  IF v_profile.role<>'ceo' AND v_branch IS DISTINCT FROM v_profile.branch_name THEN
+    RAISE EXCEPTION 'You cannot reconcile payments for another branch';
+  END IF;
+  IF p_status='disputed' AND NULLIF(btrim(COALESCE(p_note,'')),'') IS NULL THEN
+    RAISE EXCEPTION 'Enter a reason when marking a payment disputed';
+  END IF;
+  UPDATE public.payments SET reconciliation_status=p_status,
+    verified_by=CASE WHEN p_status='verified' THEN auth.uid() ELSE NULL END,
+    verified_at=CASE WHEN p_status='verified' THEN now() ELSE NULL END,
+    verification_note=NULLIF(btrim(COALESCE(p_note,'')),'')
+  WHERE id=p_payment_id;
+END; $;
+REVOKE ALL ON FUNCTION public.raysis_list_airtel_reconciliation() FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.raysis_set_airtel_reconciliation(bigint,text,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.raysis_list_airtel_reconciliation() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.raysis_set_airtel_reconciliation(bigint,text,text) TO authenticated;
 
 -- RLS policies: branch users see their branch; CEO sees both.
 ALTER TABLE public.branches ENABLE ROW LEVEL SECURITY;
