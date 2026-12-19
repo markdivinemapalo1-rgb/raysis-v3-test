@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS public.retail_device_repairs(
 ALTER TABLE public.retail_device_repairs ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS retail_repairs_read_branch ON public.retail_device_repairs;
 CREATE POLICY retail_repairs_read_branch ON public.retail_device_repairs FOR SELECT TO authenticated
-USING(EXISTS(SELECT 1 FROM public.profiles p WHERE p.id=auth.uid() AND (p.role='ceo' OR p.branch_name=branch_name)));
+USING(EXISTS(SELECT 1 FROM public.profiles p WHERE p.id=auth.uid() AND (p.role='ceo' OR p.branch_name=retail_device_repairs.branch_name)));
 DROP POLICY IF EXISTS retail_repairs_insert_branch ON public.retail_device_repairs;
 CREATE POLICY retail_repairs_insert_branch ON public.retail_device_repairs FOR INSERT TO authenticated
 WITH CHECK(created_by=auth.uid() AND updated_by=auth.uid() AND EXISTS(SELECT 1 FROM public.profiles p WHERE p.id=auth.uid() AND (p.role='ceo' OR p.branch_name=branch_name)));
@@ -45,7 +45,7 @@ CREATE OR REPLACE FUNCTION public.raysis_create_retail_sale(
 AS $$
 DECLARE v_profile public.profiles%ROWTYPE; v_item jsonb; v_type text; v_product_id bigint;
  v_device_id bigint; v_qty integer; v_unit numeric(12,2); v_total numeric(12,2):=0;
- v_sale_id bigint; v_receipt text; v_phone text; v_name text; v_method text;
+ v_sale_id bigint; v_existing_id bigint; v_receipt text; v_phone text; v_name text; v_method text;
  v_items jsonb:='[]'::jsonb;
 BEGIN
  SELECT * INTO v_profile FROM public.profiles WHERE id=auth.uid();
@@ -54,6 +54,9 @@ BEGIN
  IF NULLIF(btrim(COALESCE(p_customer_name,'')),'') IS NULL THEN RAISE EXCEPTION 'Customer name is required'; END IF;
  IF jsonb_typeof(p_items)<>'array' OR jsonb_array_length(p_items)=0 THEN RAISE EXCEPTION 'At least one sale item is required'; END IF;
  v_name:=btrim(p_customer_name);v_phone:=COALESCE(btrim(p_customer_phone),'');v_method:=COALESCE(NULLIF(btrim(p_payment_method),''),'Cash');
+ IF p_client_operation_id IS NULL THEN RAISE EXCEPTION 'Sale operation ID is required'; END IF;
+ SELECT id INTO v_existing_id FROM public.sales WHERE client_operation_id=p_client_operation_id;
+ IF FOUND THEN RETURN v_existing_id; END IF;
  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) LOOP
   v_type:=v_item->>'type';v_qty:=COALESCE((v_item->>'quantity')::integer,1);
   IF v_type='handset' THEN
