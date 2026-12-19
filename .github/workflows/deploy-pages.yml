@@ -30,8 +30,11 @@ jobs:
           from pathlib import Path
           url = os.environ.get("SUPABASE_STAGING_URL", "").strip()
           key = os.environ.get("SUPABASE_STAGING_PUBLISHABLE_KEY", "").strip()
-          if not url.startswith("https://") or ".supabase.co" not in url:
-              raise SystemExit("Missing/invalid SUPABASE_STAGING_URL repository secret.")
+          from urllib.parse import urlparse
+          parsed = urlparse(url)
+          expected_host = "ltudsfdtaruxsrmgrpaw.supabase.co"
+          if parsed.scheme != "https" or parsed.hostname != expected_host:
+              raise SystemExit("SUPABASE_STAGING_URL does not point to the dedicated Raysis V3 staging project.")
           if not key or key.startswith("__"):
               raise SystemExit("Missing SUPABASE_STAGING_PUBLISHABLE_KEY repository secret.")
           p = Path("index.html")
