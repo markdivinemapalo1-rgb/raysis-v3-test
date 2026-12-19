@@ -443,10 +443,7 @@ CREATE POLICY payments_read_branch ON public.payments FOR SELECT TO authenticate
   EXISTS(SELECT 1 FROM public.profiles p JOIN public.sales s ON s.id=payments.sale_id
     WHERE p.id=auth.uid() AND s.id=payments.sale_id AND (p.role='ceo' OR p.branch_name=s.branch_name))
 );
-CREATE POLICY payments_insert_branch ON public.payments FOR INSERT TO authenticated WITH CHECK (
-  received_by=auth.uid() AND EXISTS(SELECT 1 FROM public.profiles p JOIN public.sales s ON s.id=payments.sale_id
-    WHERE p.id=auth.uid() AND s.id=payments.sale_id AND (p.role='ceo' OR p.branch_name=s.branch_name))
-);
+-- Payment rows are written only by the SECURITY DEFINER payment RPCs and sale trigger.
 CREATE POLICY invoices_read_branch ON public.invoices FOR SELECT TO authenticated USING (
   EXISTS(SELECT 1 FROM public.profiles p JOIN public.sales s ON s.id=invoices.sale_id
     WHERE p.id=auth.uid() AND (p.role='ceo' OR p.branch_name=s.branch_name))
@@ -487,8 +484,9 @@ CREATE POLICY correction_requests_update_ceo ON public.correction_requests FOR U
 GRANT USAGE ON SCHEMA public TO authenticated;
 GRANT SELECT ON public.branches,public.profiles,public.sales,public.quotations,public.payments,
   public.invoices,public.delivery_notes,public.stock_movements,public.audit_logs,public.correction_requests TO authenticated;
-GRANT INSERT ON public.sales,public.quotations,public.payments,public.invoices,public.delivery_notes,
+GRANT INSERT ON public.sales,public.quotations,public.invoices,public.delivery_notes,
   public.stock_movements,public.correction_requests TO authenticated;
+REVOKE INSERT ON public.payments FROM authenticated;
 GRANT UPDATE ON public.sales,public.quotations,public.correction_requests TO authenticated;
 GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
 REVOKE ALL ON public.audit_logs FROM anon,authenticated;
