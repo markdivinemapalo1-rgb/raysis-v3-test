@@ -357,7 +357,7 @@ async function activateSession(user,allowOffline=false){
  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$('dashboard').classList.add('active');
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page==='dashboard'));
  $('usersTable').innerHTML='';
- $('loginScreen').classList.add('hidden');$('app').classList.remove('hidden');$('userLabel').textContent=session.label+' • '+(session.branch==='All'?'All branches':session.branch);
+ $('loginScreen').classList.add('hidden');$('app').classList.remove('hidden');$('userLabel').textContent=(session.role==='ceo'?'CEO':session.label)+' • '+(session.branch==='All'?'All branches':session.branch);
  ['saleBranch','qBranch','stockBranch','usageBranch'].forEach(id=>{if(session.branch!=='All')$(id).value=session.branch;$(id).disabled=session.branch!=='All'});
  $('accessInfo').textContent=session.branch==='All'?'CEO access: Mansa and Chinsali records.':'Branch access: '+session.branch+' records only.';
  if(offlineMode){setCloudStatus('Cloud: offline');init();startConnectivityMonitor();return;}
