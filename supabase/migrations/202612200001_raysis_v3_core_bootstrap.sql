@@ -224,6 +224,11 @@ BEGIN
     IF NEW.created_by IS NULL THEN
       RAISE EXCEPTION 'A valid creator is required for an initial payment';
     END IF;
+    IF lower(v_method)='airtel money'
+       AND (NULLIF(btrim(COALESCE(NEW.initial_payment_reference,'')),'') IS NULL
+         OR NULLIF(btrim(COALESCE(NEW.customer_phone,'')),'') IS NULL) THEN
+      RAISE EXCEPTION 'Airtel Money payments require customer phone and transaction reference';
+    END IF;
     INSERT INTO public.payments(
       sale_id,amount,payment_method,reference_number,customer_phone,
       received_by,notes,client_operation_id
