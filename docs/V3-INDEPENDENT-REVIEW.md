@@ -116,3 +116,11 @@ No production records, existing user accounts, V2 code, or live financial record
 - Added a handset receiving UI with one row per physical phone, IMEI 1/2, manufacturer serial, purchase cost and selling price.
 - IMEI/serial uniqueness remains enforced by the existing device identifier trigger and unique indexes. Do not apply this migration until the preceding retail purchasing migration has been applied to V3 staging.
 - This is receiving/inventory capture only; retail handset sale, device reservation, transfers, warranty and repair workflows remain incomplete.
+
+
+## Accessory branch transfers
+
+- Added staging migration `202612200005_raysis_v3_retail_transfers.sql` with transfer headers, branch-scoped reads, dispatch and receipt RPCs, and audit trigger.
+- Dispatch deducts source stock using the existing stock movement RPC and leaves the transfer in `dispatched` state. Destination receipt adds stock and changes status to `received`; both actions are database-authorized and transactional.
+- Added UI for dispatching accessory/electronics transfers and confirming receipt at the destination branch. Branch users can dispatch only from their own branch and receive only into their own branch; CEO can manage both.
+- This does not yet transfer serialized handsets. Transfer migration depends on the retail purchasing and retail foundation migrations having been applied first.
