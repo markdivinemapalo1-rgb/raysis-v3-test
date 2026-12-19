@@ -83,7 +83,7 @@ BEGIN
   IF v_conflict THEN RAISE EXCEPTION 'This IMEI is already registered to another handset'; END IF;
   RETURN NEW;
 END;
-$;
+$$;
 DROP TRIGGER IF EXISTS retail_devices_validate_identifiers ON public.retail_devices;
 CREATE TRIGGER retail_devices_validate_identifiers
 BEFORE INSERT OR UPDATE OF imei1, imei2, manufacturer_serial ON public.retail_devices
