@@ -43,7 +43,7 @@ function ensureRetailUI(){
   <div class="actions span3"><button id="retailSaveStock">Save stock line</button><button class="secondary" id="retailCancelStock">Cancel</button></div>
  </div><div class="tablewrap" id="retailStocksTable"></div></div>`;
  main.appendChild(s);
- if(!retailIsCeo()){['rdBranch','rsBranch'].forEach(id=>{$r(id).value=retailBranch();$r(id).disabled=true;});}
+ if(!retailIsCeo()){$r('retailAddProductBtn').style.display='none';}
  $r('retailAddProductBtn').onclick=()=>toggleR('retailProductForm');
  $r('retailAddDeviceBtn').onclick=()=>{fillRSelects();toggleR('retailDeviceForm')};
  $r('retailAddStockBtn').onclick=()=>{fillRSelects();toggleR('retailStockForm')};
@@ -57,6 +57,7 @@ function toggleR(id,on){const e=$r(id);if(e)e.style.display=(on===undefined?(e.s
 function showRetailPage(){ensureRetailUI();document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));$r('retail').classList.add('active');document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page==='retail'));loadRetail()}
 async function loadRetail(){
  if(!window.supabaseClient||!window.session){$r('retailProductsTable').innerHTML='<p class="empty">Sign in to load retail data.</p>';return}
+ ['rdBranch','rsBranch'].forEach(id=>{$r(id).disabled=!retailIsCeo();if(!retailIsCeo())$r(id).value=retailBranch();});
  try{
   const [p,d,s]=await Promise.all([
    supabaseClient.from('retail_products').select('*').eq('active',true).order('brand').order('model'),
