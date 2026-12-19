@@ -107,3 +107,12 @@ No production records, existing user accounts, V2 code, or live financial record
 - The retail page now loads active suppliers and recent purchase headers, renders both registers, and offers a CEO-only supplier form.
 - Branch users can submit accessory/electronics purchase receipts only for their assigned branch; the database RPC is the authoritative permission check.
 - Purchase entry currently accepts one product line per submission. No supplier balances or payable ledger are created.
+
+
+## Serialized handset purchasing
+
+- Added staging migration `202612200004_raysis_v3_handset_purchasing.sql` to link handset records to supplier purchase headers and purchase lines.
+- Added `raysis_receive_retail_handset_purchase`, which validates role/branch, supplier, phone catalogue product, price values and identifier presence, then creates one individually identified `retail_devices` row per physical handset within the purchase transaction. Each handset is linked to its supplier and purchase; the purchase line links back to the device.
+- Added a handset receiving UI with one row per physical phone, IMEI 1/2, manufacturer serial, purchase cost and selling price.
+- IMEI/serial uniqueness remains enforced by the existing device identifier trigger and unique indexes. Do not apply this migration until the preceding retail purchasing migration has been applied to V3 staging.
+- This is receiving/inventory capture only; retail handset sale, device reservation, transfers, warranty and repair workflows remain incomplete.
