@@ -136,3 +136,10 @@ No production records, existing user accounts, V2 code, or live financial record
 - Retail sale UI supports one item per line; serialized handsets are sold individually. Refunds/returns, handset transfers, warranty claims/repair cost accounting and automated warranty notifications remain future work.
 
 - Retail sale UI now persists the operation UUID and exact submitted payload in browser storage before RPC submission; retrying an unchanged sale after a connection interruption reuses the same UUID, preventing duplicate sale/payment records. A changed payload is treated as a new sale.
+
+
+## Retail returns and serialized handset transfers
+
+- Added staging migration `202612200007_raysis_v3_retail_returns.sql` and return intake/history UI. Return RPC validates original retail sale, branch ownership and remaining quantity; serialized handsets are returned once, while accessory returns cannot exceed quantities sold. Items may be restocked or held for inspection. Restocked accessories create audited stock movements.
+- Added staging migration `202612200008_raysis_v3_handset_transfers.sql` and handset dispatch/receipt UI. Dispatch locks an in-stock device and marks it In transfer; destination receipt updates its branch and returns it to In stock. Both operations are branch-authorized and audited.
+- Return records do not issue cash refunds or alter original sale/payment totals. Process customer refunds separately through an approved financial workflow. Handset transfers are not tested against a live V3 staging database yet.
