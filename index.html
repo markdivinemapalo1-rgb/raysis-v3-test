@@ -898,7 +898,26 @@ async function raysisProfileQrDataURL(){
 }
 
 async function downloadSaleDocument(saleId,kind){
-  const sale=db.sales.find(x=>String(x.id)===String(saleId));if(!sale)return alert('Transaction not found.');
+  let sale=db.sales.find(x=>String(x.id)===String(saleId));
+  // Recover a cloud-confirmed sale if the visible row outlived or missed the in-memory cache.
+  // This also gives the user a useful diagnostic instead of the vague "Transaction not found".
+  if(!sale&&session&&supabaseClient&&cloudReady){
+    try{
+      const {data,error}=await supabaseClient.from('sales').select('*').eq('id',Number(saleId)).maybeSingle();
+      if(error)throw error;
+      if(data){
+        sale={id:Number(data.id),branch:data.branch_name,receipt:data.receipt_number,date:data.transaction_date,
+          customer:data.customer_name,phone:data.customer_phone||'',product:data.product_service,
+          total:Number(data.total_amount),paid:Number(data.amount_paid),method:data.payment_method||'Not paid',
+          notes:data.notes||'',user:data.recorded_by||'',items:data.items||[],material:data.material_name||'',
+          metres:Number(data.metres_used||0),invoiceNo:data.invoice_number||'INV-'+String(data.id).slice(-7),
+          deliveryNo:data.delivery_note_number||'DN-'+String(data.id).slice(-7),quoteId:data.quotation_id,
+          quoteNumber:data.quotation_number,cloudSaved:true};
+        db.sales.unshift(sale);
+      }
+    }catch(e){console.error('Cloud transaction recovery failed:',e);return alert('Could not retrieve this transaction from Raysis cloud: '+(e.message||e));}
+  }
+  if(!sale)return alert('Transaction '+saleId+' is not in the current records or available cloud results. Refresh the dashboard and search by receipt number.');
   if(!window.jspdf||!window.jspdf.jsPDF){alert('PDF generator could not load. Connect to the internet, refresh the system, and try again.');return;}
   const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),isInvoice=kind==='invoice';
   const navy=[7,86,166],gold=[245,196,0],black=[35,45,58],grey=[100,116,139];
