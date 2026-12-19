@@ -79,7 +79,7 @@ function renderRetail(){
  $r('retailSkuCount').textContent=stocks.length;$r('retailLowCount').textContent=stocks.filter(s=>s.quantity<=s.reorder_level).length;
  $r('retailProductsTable').innerHTML=products.length?'<table><thead><tr><th>Type</th><th>Brand / model</th><th>Variant</th><th>RAM / storage</th><th>Colour</th><th>SKU</th></tr></thead><tbody>'+products.map(p=>'<tr><td>'+escR(p.product_type)+'</td><td><b>'+escR(p.brand)+'</b> '+escR(p.model)+'</td><td>'+escR(p.variant)+'</td><td>'+escR([p.ram,p.storage].filter(Boolean).join(' / '))+'</td><td>'+escR(p.colour)+'</td><td>'+escR(p.sku)+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">No catalogue items yet.</p>';
  $r('retailDevicesTable').innerHTML=devices.length?'<table><thead><tr><th>Inventory ID</th><th>Phone</th><th>IMEI 1 / 2</th><th>Serial</th><th>Branch</th><th>Cost / price</th><th>Status</th></tr></thead><tbody>'+devices.map(d=>'<tr><td>'+escR(d.inventory_code)+'</td><td>'+escR(d.brand_snapshot+' '+d.model_snapshot+' '+[d.ram,d.storage,d.colour].filter(Boolean).join(' / '))+'</td><td>'+escR(d.imei1)+'<br>'+escR(d.imei2)+'</td><td>'+escR(d.manufacturer_serial)+'</td><td>'+escR(d.branch_name)+'</td><td>'+cashR(d.purchase_cost)+' / '+cashR(d.selling_price)+'</td><td><span class="tag">'+escR(d.status)+'</span></td></tr>').join('')+'</tbody></table>':'<p class="empty">No phones received yet.</p>';
- $r('retailStocksTable').innerHTML=stocks.length?'<table><thead><tr><th>Product</th><th>Branch</th><th>Quantity</th><th>Reorder at</th><th>Cost / price</th><th>Stock alert</th><th>Action</th></tr></thead><tbody>'+stocks.map(s=>'<tr><td>'+escR((s.retail_products?.brand||'')+' '+(s.retail_products?.model||''))+'</td><td>'+escR(s.branch_name)+'</td><td>'+s.quantity+'</td><td>'+s.reorder_level+'</td><td>'+cashR(s.unit_cost)+' / '+cashR(s.selling_price)+'</td><td>'+(s.quantity<=s.reorder_level?'<span class="tag unpaid">Low stock</span>':'<span class="tag paid">OK</span>')+'</td><td><button class="small secondary" onclick="window.adjustRetailStock('+Number(s.product_id)+',\''+s.branch_name+'\')">Adjust</button></td></tr>').join('')+'</tbody></table>':'<p class="empty">No accessory stock lines yet.</p>';
+ $r('retailStocksTable').innerHTML=stocks.length?'<table><thead><tr><th>Product</th><th>Branch</th><th>Quantity</th><th>Reorder at</th><th>Cost / price</th><th>Stock alert</th><th>Action</th></tr></thead><tbody>'+stocks.map(s=>'<tr><td>'+escR((s.retail_products?.brand||'')+' '+(s.retail_products?.model||''))+'</td><td>'+escR(s.branch_name)+'</td><td>'+s.quantity+'</td><td>'+s.reorder_level+'</td><td>'+cashR(s.unit_cost)+' / '+cashR(s.selling_price)+'</td><td>'+(s.quantity<=s.reorder_level?'<span class="tag unpaid">Low stock</span>':'<span class="tag paid">OK</span>')+'</td><td><button class="small" onclick="window.receiveRetailStock('+Number(s.product_id)+',\''+s.branch_name+'\')">Receive</button> <button class="small secondary" onclick="window.adjustRetailStock('+Number(s.product_id)+',\''+s.branch_name+'\')">Adjust</button></td></tr>').join('')+'</tbody></table>':'<p class="empty">No accessory stock lines yet.</p>';
  $r('retailMovementsTable').innerHTML=movements.length?'<table><thead><tr><th>Date</th><th>Product</th><th>Branch</th><th>Movement</th><th>Change</th><th>Balance after</th><th>Reference</th></tr></thead><tbody>'+movements.map(m=>{const p=products.find(x=>Number(x.id)===Number(m.product_id));return '<tr><td>'+escR(m.created_at?new Date(m.created_at).toLocaleString():'-')+'</td><td>'+escR(p?(p.brand+' '+p.model):('Product #'+m.product_id))+'</td><td>'+escR(m.branch_name)+'</td><td>'+escR(m.movement_type)+'</td><td>'+((Number(m.quantity_change)>0?'+':'')+Number(m.quantity_change))+'</td><td>'+Number(m.quantity_after)+'</td><td>'+escR(m.reference||'-')+'</td></tr>'}).join('')+'</tbody></table>':'<p class="empty">No stock movements recorded yet.</p>';
  fillRSelects();
 }
@@ -100,6 +100,23 @@ async function adjustRetailStock(productId,branch){
  alert('Stock adjusted successfully. The movement has been recorded.');
 }
 window.adjustRetailStock=adjustRetailStock;
+async function receiveRetailStock(productId,branch){
+ if(!window.session||!window.supabaseClient){alert('Sign in before receiving stock.');return}
+ if(!retailIsCeo()&&branch!==retailBranch()){alert('You can only receive stock for your own branch.');return}
+ const quantityText=prompt('Enter the quantity received from the supplier:');
+ if(quantityText===null)return;
+ const quantity=Number(quantityText);
+ if(!Number.isInteger(quantity)||quantity<=0){alert('Enter a positive whole number.');return}
+ const reference=prompt('Enter supplier invoice or delivery reference:');
+ if(reference===null)return;
+ const notes=prompt('Optional supplier or delivery notes:')||'';
+ if(!confirm('Record '+quantity+' unit(s) received into '+branch+' stock?'))return;
+ const {error}=await supabaseClient.rpc('raysis_adjust_retail_accessory_stock',{p_product_id:Number(productId),p_branch_name:branch,p_quantity_change:quantity,p_movement_type:'purchase',p_reference:reference.trim()||'Supplier delivery',p_notes:notes.trim()||null});
+ if(error){alert('Stock receipt was not completed: '+error.message);return}
+ await loadRetail();
+ alert('Supplier stock receipt recorded. The stock movement is in the history.');
+}
+window.receiveRetailStock=receiveRetailStock;
 async function saveRProduct(){
  const payload={product_type:$r('rpType').value,brand:$r('rpBrand').value.trim(),model:$r('rpModel').value.trim(),variant:$r('rpVariant').value.trim()||null,ram:$r('rpRam').value.trim()||null,storage:$r('rpStorage').value.trim()||null,colour:$r('rpColour').value.trim()||null,category:$r('rpCategory').value.trim()||null,sku:$r('rpSku').value.trim()||null,created_by:session.userId};
  if(!payload.brand||!payload.model){alert('Enter brand and model/product name.');return}
