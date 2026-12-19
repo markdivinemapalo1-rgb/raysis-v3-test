@@ -4,7 +4,7 @@
 const $r=id=>document.getElementById(id);
 const escR=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cashR=v=>'K'+(Number(v)||0).toLocaleString('en-ZM',{minimumFractionDigits:2,maximumFractionDigits:2});
-let products=[],devices=[],stocks=[],movements=[],suppliers=[],purchases=[],transfers=[],retailSales=[],repairs=[],retailLoaded=false;
+let products=[],devices=[],stocks=[],movements=[],suppliers=[],purchases=[],transfers=[],retailSales=[],repairs=[],returns=[],retailLoaded=false;
 function retailBranch(){return window.session?.branch==='All'?'Mansa':(window.session?.branch||'Mansa')}
 function retailIsCeo(){return window.session?.role==='ceo'}
 function ensureRetailUI(){
@@ -63,6 +63,9 @@ function ensureRetailUI(){
  <div class="field span3"><label>Sale items</label><div id="rSaleLines"></div><button type="button" class="secondary" id="rSaleAddLine">Add item</button><div id="rSaleTotal" class="note">Total: K0.00</div></div>
  <div class="field"><label>Amount paid now (K)</label><input id="rSalePaid" type="number" min="0" step=".01" value="0"></div><div class="field"><label>Payment method</label><select id="rSaleMethod"><option>Cash</option><option>Bank Transfer</option><option>Mobile Money</option><option>Airtel Money</option><option>Card</option></select></div><div class="field"><label>Payment reference</label><input id="rSaleReference"></div><div class="field span3"><label>Notes</label><input id="rSaleNotes"></div><div class="actions span3"><button id="retailSaveSale">Save retail sale</button><button class="secondary" id="retailCancelSale">Cancel</button></div></div>
  <div class="tablewrap" id="retailSalesTable"></div></div>
+ <div class="panel"><div class="panel-head"><h2>Retail returns</h2><button id="retailReturnToggle">Record return</button></div>
+ <div class="formgrid" id="retailReturnForm" style="display:none"><div class="field"><label>Retail sale</label><select id="rReturnSale"></select></div><div class="field"><label>Item type</label><select id="rReturnType"><option value="handset">Handset</option><option value="accessory">Accessory</option></select></div><div class="field"><label>Sold item</label><select id="rReturnItem"></select></div><div class="field"><label>Quantity</label><input id="rReturnQty" type="number" min="1" step="1" value="1"></div><div class="field"><label>Disposition</label><select id="rReturnDisposition"><option value="restock">Return to stock</option><option value="inspection">Hold for inspection</option></select></div><div class="field span3"><label>Reason</label><input id="rReturnReason"></div><div class="actions span3"><button id="retailSaveReturn">Save return</button><button class="secondary" id="retailCancelReturn">Cancel</button></div></div>
+ <div class="tablewrap" id="retailReturnsTable"></div></div>
  <div class="panel"><div class="panel-head"><h2>Warranty and repairs</h2><button id="retailRepairToggle">Receive repair</button></div>
  <div class="formgrid" id="retailRepairForm" style="display:none"><div class="field"><label>Handset</label><select id="rRepairDevice"></select></div><div class="field"><label>Customer name</label><input id="rRepairCustomer"></div><div class="field"><label>Customer phone</label><input id="rRepairPhone"></div><div class="field span3"><label>Reported fault</label><input id="rRepairIssue"></div><div class="actions span3"><button id="retailSaveRepair">Save repair job</button><button class="secondary" id="retailCancelRepair">Cancel</button></div></div>
  <div class="tablewrap" id="retailRepairsTable"></div></div>
@@ -92,6 +95,7 @@ function ensureRetailUI(){
  $r('retailSaveTransfer').onclick=saveRetailTransfer;
  $r('retailSaleToggle').onclick=()=>{fillRetailSaleSelects();toggleR('retailSaleForm')};$r('retailCancelSale').onclick=()=>toggleR('retailSaleForm',false);$r('rSaleAddLine').onclick=()=>addRetailSaleLine();$r('retailSaveSale').onclick=saveRetailSale;
  $r('retailRepairToggle').onclick=()=>{fillRetailRepairSelects();toggleR('retailRepairForm')};$r('retailCancelRepair').onclick=()=>toggleR('retailRepairForm',false);$r('retailSaveRepair').onclick=saveRetailRepair;
+ $r('retailReturnToggle').onclick=()=>{fillRetailReturnSelects();toggleR('retailReturnForm')};$r('retailCancelReturn').onclick=()=>toggleR('retailReturnForm',false);$r('retailSaveReturn').onclick=saveRetailReturn;$r('rReturnSale').onchange=fillRetailReturnItems;$r('rReturnType').onchange=fillRetailReturnItems;
  $r('rPurAddLine').onclick=()=>addRetailPurchaseLine();$r('retailSavePurchase').onclick=saveRetailPurchase;$r('retailCancelPurchase').onclick=()=>toggleR('retailPurchaseForm',false);
  if(!retailIsCeo()){$r('retailAddSupplierBtn').style.display='none';$r('retailSupplierForm').style.display='none';}
 }
@@ -101,7 +105,7 @@ async function loadRetail(){
  if(!window.supabaseClient||!window.session){$r('retailProductsTable').innerHTML='<p class="empty">Sign in to load retail data.</p>';return}
  ['rdBranch','rsBranch'].forEach(id=>{$r(id).disabled=!retailIsCeo();if(!retailIsCeo())$r(id).value=retailBranch();});
  try{
-  const [p,d,s,m,sup,pur,tr,rs,rp]=await Promise.all([
+  const [p,d,s,m,sup,pur,tr,rs,rp,rr]=await Promise.all([
    supabaseClient.from('retail_products').select('*').eq('active',true).order('brand').order('model'),
    supabaseClient.from('retail_devices').select('*').order('id',{ascending:false}),
    supabaseClient.from('retail_accessory_stock').select('*,retail_products(brand,model,sku,product_type)').order('branch_name'),
@@ -110,10 +114,11 @@ async function loadRetail(){
    supabaseClient.from('retail_purchases').select('*').order('id',{ascending:false}).limit(50),
    supabaseClient.from('retail_transfers').select('*').order('id',{ascending:false}).limit(50),
    supabaseClient.from('sales').select('*').like('receipt_number','RYR-%').order('id',{ascending:false}).limit(50),
-   supabaseClient.from('retail_device_repairs').select('*').order('id',{ascending:false}).limit(100)
+   supabaseClient.from('retail_device_repairs').select('*').order('id',{ascending:false}).limit(100),
+   supabaseClient.from('retail_returns').select('*').order('id',{ascending:false}).limit(100)
   ]);
-  for(const x of [p,d,s,m,sup,pur,tr,rs,rp])if(x.error)throw x.error;
-  products=p.data||[];devices=d.data||[];stocks=s.data||[];movements=m.data||[];suppliers=sup.data||[];purchases=pur.data||[];transfers=tr.data||[];retailSales=rs.data||[];repairs=rp.data||[];retailLoaded=true;renderRetail();
+  for(const x of [p,d,s,m,sup,pur,tr,rs,rp,rr])if(x.error)throw x.error;
+  products=p.data||[];devices=d.data||[];stocks=s.data||[];movements=m.data||[];suppliers=sup.data||[];purchases=pur.data||[];transfers=tr.data||[];retailSales=rs.data||[];repairs=rp.data||[];returns=rr.data||[];retailLoaded=true;renderRetail();
  }catch(e){console.error(e);$r('retailProductsTable').innerHTML='<p class="note">Retail database is not ready yet. Apply the staging migration in supabase/migrations before using this module. '+escR(e.message)+'</p>'}
 }
 function fillRSelects(){
@@ -235,6 +240,28 @@ async function updateRetailRepair(id,status){
  const {error}=await supabaseClient.from('retail_device_repairs').update(patch).eq('id',id);if(error){alert('Repair update failed: '+error.message);return}await loadRetail();
 }
 window.updateRetailRepair=updateRetailRepair;
+function fillRetailReturnSelects(){
+ $r('rReturnSale').innerHTML=retailSales.map(s=>'<option value="'+s.id+'">'+escR(s.receipt_number+' - '+s.customer_name+' - '+cashR(s.total_amount))+'</option>').join('');
+ fillRetailReturnItems();
+}
+function fillRetailReturnItems(){
+ const sale=retailSales.find(s=>Number(s.id)===Number($r('rReturnSale').value));if(!sale)return;
+ const type=$r('rReturnType').value,items=Array.isArray(sale.items)?sale.items:[];
+ let list=[];
+ if(type==='handset'){list=items.filter(x=>x.type==='handset').map(x=>{const d=devices.find(v=>Number(v.id)===Number(x.device_id));return {id:x.device_id,label:d?d.inventory_code+' '+d.brand_snapshot+' '+d.model_snapshot:'Handset #'+x.device_id}})}
+ else{list=items.filter(x=>x.type==='accessory').map(x=>{const p=products.find(v=>Number(v.id)===Number(x.product_id));return {id:x.product_id,label:(p?p.brand+' '+p.model:'Product #'+x.product_id)+' (sold '+x.quantity+')'}})}
+ $r('rReturnItem').innerHTML=list.map(x=>'<option value="'+x.id+'">'+escR(x.label)+'</option>').join('');
+ $r('rReturnQty').disabled=type==='handset';if(type==='handset')$r('rReturnQty').value=1;
+}
+async function saveRetailReturn(){
+ const sale=retailSales.find(s=>Number(s.id)===Number($r('rReturnSale').value));if(!sale){alert('Select a retail sale.');return}
+ const type=$r('rReturnType').value,itemId=Number($r('rReturnItem').value),qty=Number($r('rReturnQty').value);
+ if(!itemId||!Number.isInteger(qty)||qty<=0||!$r('rReturnReason').value.trim()){alert('Select a sold item, valid quantity and reason.');return}
+ if(!confirm('Record this return? Disposition: '+$r('rReturnDisposition').value+'.'))return;
+ const args={p_sale_id:sale.id,p_item_type:type,p_device_id:type==='handset'?itemId:null,p_product_id:type==='accessory'?itemId:null,p_quantity:qty,p_disposition:$r('rReturnDisposition').value,p_reason:$r('rReturnReason').value.trim()};
+ const {data,error}=await supabaseClient.rpc('raysis_record_retail_return',args);if(error){alert('Return not saved: '+error.message);return}
+ toggleR('retailReturnForm',false);await loadRetail();alert('Return recorded. Return record #'+data+'. Any customer refund must be processed separately.');
+}
 function renderRetail(){
  $r('retailPhoneCount').textContent=devices.length;$r('retailInStock').textContent=devices.filter(d=>d.status==='In stock').length;
  $r('retailSkuCount').textContent=stocks.length;$r('retailLowCount').textContent=stocks.filter(s=>s.quantity<=s.reorder_level).length;
@@ -244,6 +271,7 @@ function renderRetail(){
  $r('retailMovementsTable').innerHTML=movements.length?'<table><thead><tr><th>Date</th><th>Product</th><th>Branch</th><th>Movement</th><th>Change</th><th>Balance after</th><th>Reference</th></tr></thead><tbody>'+movements.map(m=>{const p=products.find(x=>Number(x.id)===Number(m.product_id));return '<tr><td>'+escR(m.created_at?new Date(m.created_at).toLocaleString():'-')+'</td><td>'+escR(p?(p.brand+' '+p.model):('Product #'+m.product_id))+'</td><td>'+escR(m.branch_name)+'</td><td>'+escR(m.movement_type)+'</td><td>'+((Number(m.quantity_change)>0?'+':'')+Number(m.quantity_change))+'</td><td>'+Number(m.quantity_after)+'</td><td>'+escR(m.reference||'-')+'</td></tr>'}).join('')+'</tbody></table>':'<p class="empty">No stock movements recorded yet.</p>';
  $r('retailSuppliersTable').innerHTML=suppliers.length?'<table><thead><tr><th>Supplier</th><th>Contact</th><th>Phone</th><th>Email</th><th>Address</th></tr></thead><tbody>'+suppliers.map(s=>'<tr><td>'+escR(s.supplier_name)+'</td><td>'+escR(s.contact_person)+'</td><td>'+escR(s.phone)+'</td><td>'+escR(s.email)+'</td><td>'+escR(s.address)+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">No suppliers recorded.</p>';
  $r('retailPurchasesTable').innerHTML=purchases.length?'<table><thead><tr><th>Purchase</th><th>Date</th><th>Supplier</th><th>Branch</th><th>Invoice ref</th><th>Total</th><th>Status</th></tr></thead><tbody>'+purchases.map(p=>'<tr><td>'+escR(p.purchase_number)+'</td><td>'+escR(p.purchase_date)+'</td><td>'+escR(p.supplier_name_snapshot)+'</td><td>'+escR(p.branch_name)+'</td><td>'+escR(p.supplier_reference||'-')+'</td><td>'+cashR(p.subtotal)+'</td><td>'+escR(p.status)+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">No purchases recorded.</p>';
+ $r('retailReturnsTable').innerHTML=returns.length?'<table><thead><tr><th>Return</th><th>Sale</th><th>Item</th><th>Qty</th><th>Disposition</th><th>Reason</th><th>Date</th></tr></thead><tbody>'+returns.map(r=>'<tr><td>'+escR(r.return_number)+'</td><td>'+escR((retailSales.find(s=>Number(s.id)===Number(r.sale_id))||{}).receipt_number||('#'+r.sale_id))+'</td><td>'+escR(r.item_type==='handset'?'Handset #'+r.device_id:'Product #'+r.product_id)+'</td><td>'+r.quantity+'</td><td>'+escR(r.disposition)+'</td><td>'+escR(r.reason)+'</td><td>'+escR((r.created_at||'').slice(0,10))+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">No returns recorded.</p>';
  $r('retailSalesTable').innerHTML=retailSales.length?'<table><thead><tr><th>Receipt</th><th>Date</th><th>Customer</th><th>Total</th><th>Paid</th><th>Balance</th></tr></thead><tbody>'+retailSales.map(s=>'<tr><td>'+escR(s.receipt_number)+'</td><td>'+escR(s.transaction_date)+'</td><td>'+escR(s.customer_name)+'</td><td>'+cashR(s.total_amount)+'</td><td>'+cashR(s.amount_paid)+'</td><td>'+cashR(Number(s.total_amount)-Number(s.amount_paid))+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">No retail sales yet.</p>';
  $r('retailRepairsTable').innerHTML=repairs.length?'<table><thead><tr><th>Job</th><th>Device</th><th>Customer</th><th>Issue</th><th>Status</th><th>Update</th></tr></thead><tbody>'+repairs.map(r=>{const d=devices.find(x=>Number(x.id)===Number(r.device_id));const opts=['received','diagnosing','awaiting_parts','in_repair','completed','collected','unrepairable'].map(s=>'<option '+(s===r.status?'selected':'')+' value="'+s+'">'+s.replaceAll('_',' ')+'</option>').join('');return '<tr><td>#'+r.id+'</td><td>'+escR(d?d.inventory_code:'Device #'+r.device_id)+'</td><td>'+escR(r.customer_name)+'</td><td>'+escR(r.issue_description)+'</td><td>'+escR(r.status)+'</td><td><select onchange="window.updateRetailRepair('+r.id+',this.value)">'+opts+'</select></td></tr>'}).join('')+'</tbody></table>':'<p class="empty">No repair jobs recorded.</p>';
  $r('retailTransfersTable').innerHTML=transfers.length?'<table><thead><tr><th>Transfer</th><th>Product</th><th>Quantity</th><th>From</th><th>To</th><th>Status</th><th>Action</th></tr></thead><tbody>'+transfers.map(t=>{const p=products.find(x=>Number(x.id)===Number(t.product_id));const canReceive=t.status==='dispatched'&&(retailIsCeo()||retailBranch()===t.destination_branch);return '<tr><td>'+escR(t.transfer_number)+'</td><td>'+escR(p?p.brand+' '+p.model:'Product #'+t.product_id)+'</td><td>'+t.quantity+'</td><td>'+escR(t.source_branch)+'</td><td>'+escR(t.destination_branch)+'</td><td>'+escR(t.status)+'</td><td>'+(canReceive?'<button class="small" onclick="window.receiveRetailTransfer('+Number(t.id)+')">Confirm receipt</button>':'-')+'</td></tr>'}).join('')+'</tbody></table>':'<p class="empty">No branch transfers recorded.</p>';
