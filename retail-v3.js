@@ -49,7 +49,7 @@ function ensureRetailUI(){
  <div class="panel"><div class="panel-head"><h2>Record accessory purchase</h2><button id="retailPurchaseFormToggle">New purchase</button></div>
  <div class="formgrid" id="retailPurchaseForm" style="display:none">
  <div class="field"><label>Supplier</label><select id="rPurSupplier"></select></div><div class="field"><label>Receiving branch</label><select id="rPurBranch"><option>Mansa</option><option>Chinsali</option></select></div><div class="field"><label>Supplier invoice / reference</label><input id="rPurReference"></div>
- <div class="field"><label>Product</label><select id="rPurProduct"></select></div><div class="field"><label>Quantity received</label><input id="rPurQty" type="number" min="1" step="1" value="1"></div><div class="field"><label>Unit cost (K)</label><input id="rPurCost" type="number" min="0" step=".01" value="0"></div>
+ <div class="field span3"><label>Purchase line items</label><div id="rPurLines"></div><button type="button" class="secondary" id="rPurAddLine">Add another product</button><div id="rPurTotal" class="note">Purchase total: K0.00</div></div>
  <div class="field span3"><label>Notes</label><input id="rPurNotes"></div><div class="actions span3"><button id="retailSavePurchase">Save purchase and receive stock</button><button class="secondary" id="retailCancelPurchase">Cancel</button></div></div>
  <div class="tablewrap" id="retailPurchasesTable"></div></div>
  <div class="panel"><div class="panel-head"><h2>Recent stock movements</h2><button class="secondary" id="retailRefreshMovements">Refresh</button></div><div class="tablewrap" id="retailMovementsTable"></div></div>`;
@@ -64,7 +64,8 @@ function ensureRetailUI(){
  $r('retailCancelStock').onclick=()=>toggleR('retailStockForm',false);
  $r('retailSaveProduct').onclick=saveRProduct;$r('retailSaveDevice').onclick=saveRDevice;$r('retailSaveStock').onclick=saveRStock;$r('retailRefreshMovements').onclick=loadRetail;
  $r('retailAddSupplierBtn').onclick=()=>toggleR('retailSupplierForm');$r('retailSaveSupplier').onclick=saveRetailSupplier;$r('retailCancelSupplier').onclick=()=>toggleR('retailSupplierForm',false);
- $r('retailPurchaseFormToggle').onclick=()=>{fillRetailPurchaseSelects();toggleR('retailPurchaseForm')};$r('retailSavePurchase').onclick=saveRetailPurchase;$r('retailCancelPurchase').onclick=()=>toggleR('retailPurchaseForm',false);
+ $r('retailPurchaseFormToggle').onclick=()=>{fillRetailPurchaseSelects();toggleR('retailPurchaseForm')};
+ $r('rPurAddLine').onclick=()=>addRetailPurchaseLine();$r('retailSavePurchase').onclick=saveRetailPurchase;$r('retailCancelPurchase').onclick=()=>toggleR('retailPurchaseForm',false);
  if(!retailIsCeo()){$r('retailAddSupplierBtn').style.display='none';$r('retailSupplierForm').style.display='none';}
 }
 function toggleR(id,on){const e=$r(id);if(e)e.style.display=(on===undefined?(e.style.display==='none'?'grid':'none'):(on?'grid':'none'))}
@@ -90,7 +91,24 @@ function fillRSelects(){
  $r('rdProduct').innerHTML=phones.map(p=>'<option value="'+p.id+'">'+escR(p.brand+' '+p.model+' '+(p.storage||''))+'</option>').join('');
  $r('rsProduct').innerHTML=goods.map(p=>'<option value="'+p.id+'">'+escR(p.brand+' '+p.model)+'</option>').join('');
 }
-function fillRetailPurchaseSelects(){\n $r('rPurSupplier').innerHTML=suppliers.map(s=>'<option value="'+s.id+'">'+escR(s.supplier_name)+'</option>').join('');\n $r('rPurProduct').innerHTML=products.filter(p=>p.product_type!=='phone').map(p=>'<option value="'+p.id+'">'+escR(p.brand+' '+p.model)+'</option>').join('');\n if(!retailIsCeo())$r('rPurBranch').value=retailBranch();$r('rPurBranch').disabled=!retailIsCeo();\n}\nfunction renderRetail(){
+function fillRetailPurchaseSelects(){
+ $r('rPurSupplier').innerHTML=suppliers.map(s=>'<option value="'+s.id+'">'+escR(s.supplier_name)+'</option>').join('');
+ if(!retailIsCeo())$r('rPurBranch').value=retailBranch();$r('rPurBranch').disabled=!retailIsCeo();
+ if(!$r('rPurLines').children.length)addRetailPurchaseLine();
+}
+function addRetailPurchaseLine(){
+ const host=$r('rPurLines');const row=document.createElement('div');row.className='formgrid';row.style.marginBottom='8px';
+ const opts=products.filter(p=>p.product_type!=='phone').map(p=>'<option value="'+p.id+'">'+escR(p.brand+' '+p.model)+'</option>').join('');
+ row.innerHTML='<div class="field"><label>Product</label><select class="rPurLineProduct">'+opts+'</select></div><div class="field"><label>Quantity</label><input class="rPurLineQty" type="number" min="1" step="1" value="1"></div><div class="field"><label>Unit cost (K)</label><input class="rPurLineCost" type="number" min="0" step=".01" value="0"></div><div class="actions"><button type="button" class="secondary rPurRemoveLine">Remove line</button></div>';
+ row.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',updateRetailPurchaseTotal));
+ row.querySelector('.rPurRemoveLine').onclick=()=>{if(host.children.length===1){alert('A purchase must contain at least one item.');return}row.remove();updateRetailPurchaseTotal()};
+ host.appendChild(row);updateRetailPurchaseTotal();
+}
+function updateRetailPurchaseTotal(){
+ const total=[...$r('rPurLines').children].reduce((sum,row)=>sum+(Number(row.querySelector('.rPurLineQty').value)||0)*(Number(row.querySelector('.rPurLineCost').value)||0),0);
+ $r('rPurTotal').textContent='Purchase total: '+cashR(total);
+}
+function renderRetail(){
  $r('retailPhoneCount').textContent=devices.length;$r('retailInStock').textContent=devices.filter(d=>d.status==='In stock').length;
  $r('retailSkuCount').textContent=stocks.length;$r('retailLowCount').textContent=stocks.filter(s=>s.quantity<=s.reorder_level).length;
  $r('retailProductsTable').innerHTML=products.length?'<table><thead><tr><th>Type</th><th>Brand / model</th><th>Variant</th><th>RAM / storage</th><th>Colour</th><th>SKU</th></tr></thead><tbody>'+products.map(p=>'<tr><td>'+escR(p.product_type)+'</td><td><b>'+escR(p.brand)+'</b> '+escR(p.model)+'</td><td>'+escR(p.variant)+'</td><td>'+escR([p.ram,p.storage].filter(Boolean).join(' / '))+'</td><td>'+escR(p.colour)+'</td><td>'+escR(p.sku)+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">No catalogue items yet.</p>';
@@ -142,15 +160,17 @@ async function saveRetailSupplier(){
  ['rSupName','rSupContact','rSupPhone','rSupEmail','rSupAddress','rSupTax','rSupNotes'].forEach(id=>$r(id).value='');toggleR('retailSupplierForm',false);await loadRetail();
 }
 async function saveRetailPurchase(){
- const supplierId=Number($r('rPurSupplier').value),productId=Number($r('rPurProduct').value),quantity=Number($r('rPurQty').value),unitCost=Number($r('rPurCost').value);
- if(!supplierId||!productId){alert('Select a supplier and product.');return}
- if(!Number.isInteger(quantity)||quantity<=0||!Number.isFinite(unitCost)||unitCost<0){alert('Enter a positive whole quantity and a valid unit cost.');return}
- const branch=$r('rPurBranch').value;
+ const supplierId=Number($r('rPurSupplier').value),branch=$r('rPurBranch').value;
+ if(!supplierId){alert('Select a supplier.');return}
  if(!retailIsCeo()&&branch!==retailBranch()){alert('You can only receive purchases for your branch.');return}
- if(!confirm('Save this supplier purchase and add '+quantity+' unit(s) to '+branch+' stock?'))return;
- const {data,error}=await supabaseClient.rpc('raysis_receive_retail_purchase',{p_supplier_id:supplierId,p_branch_name:branch,p_supplier_reference:$r('rPurReference').value.trim()||null,p_notes:$r('rPurNotes').value.trim()||null,p_items:[{product_id:productId,quantity,unit_cost:unitCost}]});
+ const rows=[...$r('rPurLines').children];
+ const items=rows.map(row=>({product_id:Number(row.querySelector('.rPurLineProduct').value),quantity:Number(row.querySelector('.rPurLineQty').value),unit_cost:Number(row.querySelector('.rPurLineCost').value)}));
+ if(!items.length||items.some(x=>!x.product_id||!Number.isInteger(x.quantity)||x.quantity<=0||!Number.isFinite(x.unit_cost)||x.unit_cost<0)){alert('Check every purchase line: select a product, enter a positive whole quantity and a valid unit cost.');return}
+ const total=items.reduce((sum,x)=>sum+x.quantity*x.unit_cost,0);
+ if(!confirm('Save '+items.length+' purchase line(s), total '+cashR(total)+', and receive stock into '+branch+'?'))return;
+ const {data,error}=await supabaseClient.rpc('raysis_receive_retail_purchase',{p_supplier_id:supplierId,p_branch_name:branch,p_supplier_reference:$r('rPurReference').value.trim()||null,p_notes:$r('rPurNotes').value.trim()||null,p_items:items});
  if(error){alert('Purchase was not recorded: '+error.message);return}
- toggleR('retailPurchaseForm',false);$r('rPurReference').value='';$r('rPurNotes').value='';await loadRetail();alert('Purchase '+data+' saved and stock received successfully.');
+ $r('rPurLines').innerHTML='';$r('rPurReference').value='';$r('rPurNotes').value='';toggleR('retailPurchaseForm',false);await loadRetail();alert('Purchase '+data+' saved and all stock lines received successfully.');
 }
 async function saveRProduct(){
  const payload={product_type:$r('rpType').value,brand:$r('rpBrand').value.trim(),model:$r('rpModel').value.trim(),variant:$r('rpVariant').value.trim()||null,ram:$r('rpRam').value.trim()||null,storage:$r('rpStorage').value.trim()||null,colour:$r('rpColour').value.trim()||null,category:$r('rpCategory').value.trim()||null,sku:$r('rpSku').value.trim()||null,created_by:session.userId};
