@@ -17,18 +17,51 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return reply({ error: "POST required" }, 405);
 
   const url = Deno.env.get("SUPABASE_URL");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const authHeader = req.headers.get("Authorization") || "";
-  const token = authHeader.replace(/^Bearer\s+/i, "");
-  if (!url || !serviceKey || !token) return reply({ error: "Function configuration or sign-in missing" }, 401);
+  const token = authHeader.replace(/^Bearer\\s+/i, "");
+  if (!url || !token) return reply({ error: "Function configuration or sign-in missing" }, 401);
 
-  const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+  // Prefer the current Supabase secret-key dictionary. Keep the legacy fallback
+  // temporarily so this function remains compatible during key migration.
+  let adminKey: string | undefined;
+  const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (secretKeysRaw) {
+    try {
+      const secretKeys = JSON.parse(secretKeysRaw) as Record<string, string>;
+      adminKey = secretKeys["default"] || Object.values(secretKeys)[0];
+    } catch (error) {
+      console.error("SUPABASE_SECRET_KEYS could not be parsed:", error);
+    }
+  }
+  adminKey ||= Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!adminKey) {
+    console.error("No Supabase admin API key is available to this function.");
+    return reply({ error: "Server admin configuration missing" }, 500);
+  }
+
+  const admin = createClient(url, adminKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
   const { data: authData, error: authError } = await admin.auth.getUser(token);
-  if (authError || !authData.user) return reply({ error: "Invalid session" }, 401);
+  if (authError || !authData.user) {
+    console.error("CEO admin auth verification failed:", authError?.message || "No user returned");
+    return reply({ error: "Invalid session" }, 401);
+  }
 
   const { data: caller, error: profileError } = await admin
-    .from("profiles").select("role").eq("id", authData.user.id).single();
-  if (profileError || caller?.role !== "ceo") return reply({ error: "CEO access required" }, 403);
+    .from("profiles").select("role, branch_name").eq("id", authData.user.id).maybeSingle();
+  if (profileError) {
+    console.error("CEO profile lookup failed:", profileError.message, profileError.code);
+    return reply({ error: "CEO profile lookup failed" }, 500);
+  }
+  if (!caller || caller.role !== "ceo") {
+    console.error("CEO profile authorization rejected:", {
+      user_id: authData.user.id,
+      profile_found: Boolean(caller),
+      role: caller?.role ?? null,
+    });
+    return reply({ error: "CEO access required" }, 403);
+  }
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return reply({ error: "Invalid JSON body" }, 400); }
