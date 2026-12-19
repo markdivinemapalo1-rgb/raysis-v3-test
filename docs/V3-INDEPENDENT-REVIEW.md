@@ -63,3 +63,13 @@ No production records, existing user accounts, V2 code, or live financial record
 - Replaced the generic missing-transaction alert with a more useful message, and report cloud retrieval errors explicitly.
 - Commit: `c88f941a141a63622617dc3ed384386a9a1d3ae9`.
 - This is a code-level recovery path only; it still requires the staging deployment and browser test with a known sale before being marked verified.
+
+
+### Retail stock adjustment improvement (2026-12-19)
+
+- Added an **Adjust** action to accessory stock rows in the V3 retail foundation.
+- CEO users can adjust either branch; branch users are restricted in the UI to their own branch. The database RPC remains the authoritative branch authorization check.
+- Adjustments require a non-zero whole-number quantity change, a reference, optional notes, and confirmation before removing stock.
+- The existing `raysis_adjust_retail_accessory_stock` SECURITY DEFINER RPC applies the change and writes a `retail_stock_movements` record; the UI reloads the stock list after success.
+- Commit: `20a2b0bc87298cd8f54b799280fe031a91ecbc6c`.
+- This is a code change only. It has not yet been browser-tested against staging; the retail migration must already be applied for the feature to work.
