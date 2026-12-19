@@ -959,6 +959,36 @@ async function loadStaffUsers(){
  }catch(e){$('usersTable').textContent='User administration unavailable: '+(e.message||e)+'. Deploy the CEO Edge Function first.';}
 }
 
+async function createStaffUser(){
+ if(session?.role!=='ceo'){alert('CEO access required.');return;}
+ const full_name=$('newUserName').value.trim();
+ const email=$('newUserEmail').value.trim();
+ const password=$('newUserPassword').value;
+ const role=$('newUserRole').value;
+ const branch_name=$('newUserBranch').value;
+ if(!full_name||!email||password.length<10){alert('Enter the full name, a valid email and a temporary password of at least 10 characters.');return;}
+ if(role==='branch_user'&&!['Mansa','Chinsali'].includes(branch_name)){alert('Choose a valid branch.');return;}
+ const button=Array.from(document.querySelectorAll('#users button')).find(b=>b.textContent.trim()==='Create account');
+ if(button){button.disabled=true;button.textContent='Creating…';}
+ try{
+  await adminCall({action:'create',full_name,email,password,role,branch_name});
+  $('newUserName').value='';$('newUserEmail').value='';$('newUserPassword').value='';
+  alert('Account created successfully. The user can now sign in with the assigned email and temporary password.');
+  await loadStaffUsers();
+ }catch(e){alert('Account creation failed: '+(e.message||e));}
+ finally{if(button){button.disabled=false;button.textContent='Create account';}}
+}
+async function toggleStaffUser(userId,isDisabled){
+ if(session?.role!=='ceo')return;
+ const action=isDisabled?'enable':'disable';
+ if(!confirm((isDisabled?'Enable':'Disable')+' this staff account?'))return;
+ try{
+  await adminCall({action,user_id:userId});
+  await loadStaffUsers();
+ }catch(e){alert('Account update failed: '+(e.message||e));}
+}
+
+
 // Initialize local records and restore an existing authenticated session.
 loadLocal();
 restoreSession();
