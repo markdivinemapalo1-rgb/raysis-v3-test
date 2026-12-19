@@ -52,6 +52,11 @@ function ensureRetailUI(){
  <div class="field span3"><label>Purchase line items</label><div id="rPurLines"></div><button type="button" class="secondary" id="rPurAddLine">Add another product</button><div id="rPurTotal" class="note">Purchase total: K0.00</div></div>
  <div class="field span3"><label>Notes</label><input id="rPurNotes"></div><div class="actions span3"><button id="retailSavePurchase">Save purchase and receive stock</button><button class="secondary" id="retailCancelPurchase">Cancel</button></div></div>
  <div class="tablewrap" id="retailPurchasesTable"></div></div>
+ <div class="panel"><div class="panel-head"><h2>Receive serialized handsets</h2><button id="retailHandsetPurchaseToggle">New handset purchase</button></div>
+ <div class="formgrid" id="retailHandsetPurchaseForm" style="display:none">
+ <div class="field"><label>Supplier</label><select id="rHpSupplier"></select></div><div class="field"><label>Receiving branch</label><select id="rHpBranch"><option>Mansa</option><option>Chinsali</option></select></div><div class="field"><label>Supplier invoice / reference</label><input id="rHpReference"></div>
+ <div class="field span3"><label>Handsets (one row per physical phone)</label><div id="rHpLines"></div><button type="button" class="secondary" id="rHpAddLine">Add handset</button><div id="rHpTotal" class="note">Total handset cost: K0.00</div></div>
+ <div class="field span3"><label>Notes</label><input id="rHpNotes"></div><div class="actions span3"><button id="retailSaveHandsetPurchase">Save handset purchase</button><button class="secondary" id="retailCancelHandsetPurchase">Cancel</button></div></div></div>
  <div class="panel"><div class="panel-head"><h2>Recent stock movements</h2><button class="secondary" id="retailRefreshMovements">Refresh</button></div><div class="tablewrap" id="retailMovementsTable"></div></div>`;
  main.appendChild(s);
  if(!retailIsCeo()){$r('retailAddProductBtn').style.display='none';}
@@ -65,6 +70,10 @@ function ensureRetailUI(){
  $r('retailSaveProduct').onclick=saveRProduct;$r('retailSaveDevice').onclick=saveRDevice;$r('retailSaveStock').onclick=saveRStock;$r('retailRefreshMovements').onclick=loadRetail;
  $r('retailAddSupplierBtn').onclick=()=>toggleR('retailSupplierForm');$r('retailSaveSupplier').onclick=saveRetailSupplier;$r('retailCancelSupplier').onclick=()=>toggleR('retailSupplierForm',false);
  $r('retailPurchaseFormToggle').onclick=()=>{fillRetailPurchaseSelects();toggleR('retailPurchaseForm')};
+ $r('retailHandsetPurchaseToggle').onclick=()=>{fillRetailHandsetPurchaseSelects();toggleR('retailHandsetPurchaseForm')};
+ $r('retailCancelHandsetPurchase').onclick=()=>toggleR('retailHandsetPurchaseForm',false);
+ $r('rHpAddLine').onclick=()=>addRetailHandsetLine();
+ $r('retailSaveHandsetPurchase').onclick=saveRetailHandsetPurchase;
  $r('rPurAddLine').onclick=()=>addRetailPurchaseLine();$r('retailSavePurchase').onclick=saveRetailPurchase;$r('retailCancelPurchase').onclick=()=>toggleR('retailPurchaseForm',false);
  if(!retailIsCeo()){$r('retailAddSupplierBtn').style.display='none';$r('retailSupplierForm').style.display='none';}
 }
@@ -107,6 +116,34 @@ function addRetailPurchaseLine(){
 function updateRetailPurchaseTotal(){
  const total=[...$r('rPurLines').children].reduce((sum,row)=>sum+(Number(row.querySelector('.rPurLineQty').value)||0)*(Number(row.querySelector('.rPurLineCost').value)||0),0);
  $r('rPurTotal').textContent='Purchase total: '+cashR(total);
+}
+function fillRetailHandsetPurchaseSelects(){
+ $r('rHpSupplier').innerHTML=suppliers.map(s=>'<option value="'+s.id+'">'+escR(s.supplier_name)+'</option>').join('');
+ if(!retailIsCeo())$r('rHpBranch').value=retailBranch();$r('rHpBranch').disabled=!retailIsCeo();
+ if(!$r('rHpLines').children.length)addRetailHandsetLine();
+}
+function addRetailHandsetLine(){
+ const host=$r('rHpLines'),row=document.createElement('div');row.className='formgrid';row.style.marginBottom='10px';
+ const opts=products.filter(p=>p.product_type==='phone').map(p=>'<option value="'+p.id+'">'+escR(p.brand+' '+p.model+' '+[p.ram,p.storage,p.colour].filter(Boolean).join(' / '))+'</option>').join('');
+ row.innerHTML='<div class="field"><label>Phone model</label><select class="rHpProduct">'+opts+'</select></div><div class="field"><label>IMEI 1</label><input class="rHpImei1" inputmode="numeric"></div><div class="field"><label>IMEI 2</label><input class="rHpImei2" inputmode="numeric"></div><div class="field"><label>Manufacturer serial (if no IMEI)</label><input class="rHpSerial"></div><div class="field"><label>Purchase cost (K)</label><input class="rHpCost" type="number" min="0" step=".01" value="0"></div><div class="field"><label>Selling price (K)</label><input class="rHpPrice" type="number" min="0" step=".01" value="0"></div><div class="actions"><button type="button" class="secondary rHpRemove">Remove handset</button></div>';
+ row.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',updateRetailHandsetTotal));
+ row.querySelector('.rHpRemove').onclick=()=>{if(host.children.length===1){alert('A purchase needs at least one handset.');return}row.remove();updateRetailHandsetTotal()};
+ host.appendChild(row);updateRetailHandsetTotal();
+}
+function updateRetailHandsetTotal(){
+ const total=[...$r('rHpLines').children].reduce((sum,row)=>sum+(Number(row.querySelector('.rHpCost').value)||0),0);
+ $r('rHpTotal').textContent='Total handset cost: '+cashR(total);
+}
+async function saveRetailHandsetPurchase(){
+ const supplierId=Number($r('rHpSupplier').value),branch=$r('rHpBranch').value;
+ if(!supplierId){alert('Select a supplier.');return}
+ if(!retailIsCeo()&&branch!==retailBranch()){alert('You can only receive purchases for your branch.');return}
+ const devices=[...$r('rHpLines').children].map(row=>({product_id:Number(row.querySelector('.rHpProduct').value),imei1:row.querySelector('.rHpImei1').value.trim(),imei2:row.querySelector('.rHpImei2').value.trim(),manufacturer_serial:row.querySelector('.rHpSerial').value.trim(),purchase_cost:Number(row.querySelector('.rHpCost').value),selling_price:Number(row.querySelector('.rHpPrice').value)}));
+ if(!devices.length||devices.some(d=>!d.product_id||(!d.imei1&&!d.manufacturer_serial)||!Number.isFinite(d.purchase_cost)||d.purchase_cost<0||!Number.isFinite(d.selling_price)||d.selling_price<0)){alert('Every handset needs a phone model, IMEI 1 or serial number, and valid costs/prices.');return}
+ if(!confirm('Receive '+devices.length+' individual handset(s) into '+branch+'? Each handset will have its own inventory record.'))return;
+ const {data,error}=await supabaseClient.rpc('raysis_receive_retail_handset_purchase',{p_supplier_id:supplierId,p_branch_name:branch,p_supplier_reference:$r('rHpReference').value.trim()||null,p_notes:$r('rHpNotes').value.trim()||null,p_devices:devices});
+ if(error){alert('Handset purchase was not recorded: '+error.message);return}
+ $r('rHpLines').innerHTML='';$r('rHpReference').value='';$r('rHpNotes').value='';toggleR('retailHandsetPurchaseForm',false);await loadRetail();alert('Handset purchase '+data+' recorded. Each phone has its own inventory ID.');
 }
 function renderRetail(){
  $r('retailPhoneCount').textContent=devices.length;$r('retailInStock').textContent=devices.filter(d=>d.status==='In stock').length;
