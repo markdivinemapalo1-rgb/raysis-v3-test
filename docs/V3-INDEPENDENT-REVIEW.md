@@ -100,3 +100,10 @@ No production records, existing user accounts, V2 code, or live financial record
 - Added the retail UI supplier register (CEO-managed), branch-scoped purchase receiving form, and recent purchase list.
 - Migration is committed but has **not** been applied to Supabase staging by this code deployment. Apply it only to project `ltudsfdtaruxsrmgrpaw` after reviewing the SQL; the website workflow deploys frontend code only.
 - Current purchase UI records one accessory/electronics product line per purchase submission. Multi-line purchase entry, supplier balances/payables, handset receiving linked to purchase lines, purchase void/reversal and full accounting integration remain future work.
+
+
+### Supplier and purchase UI follow-up
+
+- The retail page now loads active suppliers and recent purchase headers, renders both registers, and offers a CEO-only supplier form.
+- Branch users can submit accessory/electronics purchase receipts only for their assigned branch; the database RPC is the authoritative permission check.
+- Purchase entry currently accepts one product line per submission. No supplier balances or payable ledger are created.
