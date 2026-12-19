@@ -45,6 +45,23 @@ jobs:
               raise SystemExit("Unresolved staging configuration placeholder.")
           p.write_text(s)
           PY
+      - name: Validate inline JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          import subprocess
+          html = Path("index.html").read_text()
+          scripts = re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script>", html, flags=re.I | re.S)
+          inline = [code for code in scripts if code.strip()]
+          if not inline:
+              raise SystemExit("No inline JavaScript blocks found.")
+          for i, code in enumerate(inline, 1):
+              path = Path(f"/tmp/raysis-inline-{i}.js")
+              path.write_text(code)
+              subprocess.run(["node", "--check", str(path)], check=True)
+          print(f"Validated {len(inline)} inline JavaScript block(s).")
+          PY
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site
