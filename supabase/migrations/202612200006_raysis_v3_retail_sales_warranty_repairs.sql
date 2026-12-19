@@ -9,7 +9,7 @@ CREATE OR REPLACE FUNCTION public.raysis_set_retail_device_warranty()
 RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $
 BEGIN
  IF NEW.warranty_months>0 THEN
-  NEW.warranty_expires_on:=COALESCE(NEW.warranty_expires_on,NEW.received_date)+make_interval(months=>NEW.warranty_months);
+  NEW.warranty_expires_on:=NEW.received_date+make_interval(months=>NEW.warranty_months);
  ELSE
   NEW.warranty_expires_on:=NULL;
  END IF;
