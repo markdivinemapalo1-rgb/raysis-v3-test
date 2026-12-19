@@ -124,3 +124,13 @@ No production records, existing user accounts, V2 code, or live financial record
 - Dispatch deducts source stock using the existing stock movement RPC and leaves the transfer in `dispatched` state. Destination receipt adds stock and changes status to `received`; both actions are database-authorized and transactional.
 - Added UI for dispatching accessory/electronics transfers and confirming receipt at the destination branch. Branch users can dispatch only from their own branch and receive only into their own branch; CEO can manage both.
 - This does not yet transfer serialized handsets. Transfer migration depends on the retail purchasing and retail foundation migrations having been applied first.
+
+
+## Retail sales, handset warranty and repair register
+
+- Added staging migration `202612200006_raysis_v3_retail_sales_warranty_repairs.sql`.
+- `raysis_create_retail_sale` creates a standard Raysis `public.sales` record, preserves the retail line items, links serialized handset sales to `sale_id`, marks devices Sold, and deducts accessory stock using the audited stock movement RPC. Initial payments use the existing sale payment trigger; later balances use the existing additional-payment RPC.
+- Sale creation is retry-safe through a required client operation UUID. Branch authorization and stock/device availability checks are enforced in the database function.
+- Added branch-scoped repair intake and status updates, repair audit trigger, default 12-month handset warranty calculation, and warranty expiry display.
+- Retail sales/repair UI and SQL are committed but not production tested. The migration depends on retail foundation, supplier purchasing, and handset purchasing migrations being applied first to isolated V3 staging. No database migration was applied by the Pages deployment.
+- Retail sale UI supports one item per line; serialized handsets are sold individually. Refunds/returns, handset transfers, warranty claims/repair cost accounting and automated warranty notifications remain future work.
