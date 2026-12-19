@@ -78,9 +78,26 @@ function renderRetail(){
  $r('retailSkuCount').textContent=stocks.length;$r('retailLowCount').textContent=stocks.filter(s=>s.quantity<=s.reorder_level).length;
  $r('retailProductsTable').innerHTML=products.length?'<table><thead><tr><th>Type</th><th>Brand / model</th><th>Variant</th><th>RAM / storage</th><th>Colour</th><th>SKU</th></tr></thead><tbody>'+products.map(p=>'<tr><td>'+escR(p.product_type)+'</td><td><b>'+escR(p.brand)+'</b> '+escR(p.model)+'</td><td>'+escR(p.variant)+'</td><td>'+escR([p.ram,p.storage].filter(Boolean).join(' / '))+'</td><td>'+escR(p.colour)+'</td><td>'+escR(p.sku)+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">No catalogue items yet.</p>';
  $r('retailDevicesTable').innerHTML=devices.length?'<table><thead><tr><th>Inventory ID</th><th>Phone</th><th>IMEI 1 / 2</th><th>Serial</th><th>Branch</th><th>Cost / price</th><th>Status</th></tr></thead><tbody>'+devices.map(d=>'<tr><td>'+escR(d.inventory_code)+'</td><td>'+escR(d.brand_snapshot+' '+d.model_snapshot+' '+[d.ram,d.storage,d.colour].filter(Boolean).join(' / '))+'</td><td>'+escR(d.imei1)+'<br>'+escR(d.imei2)+'</td><td>'+escR(d.manufacturer_serial)+'</td><td>'+escR(d.branch_name)+'</td><td>'+cashR(d.purchase_cost)+' / '+cashR(d.selling_price)+'</td><td><span class="tag">'+escR(d.status)+'</span></td></tr>').join('')+'</tbody></table>':'<p class="empty">No phones received yet.</p>';
- $r('retailStocksTable').innerHTML=stocks.length?'<table><thead><tr><th>Product</th><th>Branch</th><th>Quantity</th><th>Reorder at</th><th>Cost / price</th><th>Stock alert</th></tr></thead><tbody>'+stocks.map(s=>'<tr><td>'+escR((s.retail_products?.brand||'')+' '+(s.retail_products?.model||''))+'</td><td>'+escR(s.branch_name)+'</td><td>'+s.quantity+'</td><td>'+s.reorder_level+'</td><td>'+cashR(s.unit_cost)+' / '+cashR(s.selling_price)+'</td><td>'+(s.quantity<=s.reorder_level?'<span class="tag unpaid">Low stock</span>':'<span class="tag paid">OK</span>')+'</td></tr>').join('')+'</tbody></table>':'<p class="empty">No accessory stock lines yet.</p>';
+ $r('retailStocksTable').innerHTML=stocks.length?'<table><thead><tr><th>Product</th><th>Branch</th><th>Quantity</th><th>Reorder at</th><th>Cost / price</th><th>Stock alert</th><th>Action</th></tr></thead><tbody>'+stocks.map(s=>'<tr><td>'+escR((s.retail_products?.brand||'')+' '+(s.retail_products?.model||''))+'</td><td>'+escR(s.branch_name)+'</td><td>'+s.quantity+'</td><td>'+s.reorder_level+'</td><td>'+cashR(s.unit_cost)+' / '+cashR(s.selling_price)+'</td><td>'+(s.quantity<=s.reorder_level?'<span class="tag unpaid">Low stock</span>':'<span class="tag paid">OK</span>')+'</td><td><button class="small secondary" onclick="window.adjustRetailStock('+Number(s.product_id)+',\''+s.branch_name+'\')">Adjust</button></td></tr>').join('')+'</tbody></table>':'<p class="empty">No accessory stock lines yet.</p>';
  fillRSelects();
 }
+async function adjustRetailStock(productId,branch){
+ if(!window.session||!window.supabaseClient){alert('Sign in before adjusting stock.');return}
+ if(!retailIsCeo()&&branch!==retailBranch()){alert('You can only adjust stock for your own branch.');return}
+ const changeText=prompt('Enter quantity change. Use a positive number to add stock or a negative number to remove stock:');
+ if(changeText===null)return;
+ const change=Number(changeText);
+ if(!Number.isInteger(change)||change===0){alert('Enter a whole number other than zero.');return}
+ const reference=prompt('Enter the stock adjustment reference (e.g. count correction, damaged items, supplier delivery):');
+ if(reference===null)return;
+ const notes=prompt('Optional notes for the stock movement:')||'';
+ if(change<0&&!confirm('Confirm removal of '+Math.abs(change)+' unit(s) from '+branch+' stock?'))return;
+ const {error}=await supabaseClient.rpc('raysis_adjust_retail_accessory_stock',{p_product_id:Number(productId),p_branch_name:branch,p_quantity_change:change,p_movement_type:'adjustment',p_reference:reference.trim()||'Manual adjustment',p_notes:notes.trim()||null});
+ if(error){alert('Stock adjustment was not completed: '+error.message);return}
+ await loadRetail();
+ alert('Stock adjusted successfully. The movement has been recorded.');
+}
+window.adjustRetailStock=adjustRetailStock;
 async function saveRProduct(){
  const payload={product_type:$r('rpType').value,brand:$r('rpBrand').value.trim(),model:$r('rpModel').value.trim(),variant:$r('rpVariant').value.trim()||null,ram:$r('rpRam').value.trim()||null,storage:$r('rpStorage').value.trim()||null,colour:$r('rpColour').value.trim()||null,category:$r('rpCategory').value.trim()||null,sku:$r('rpSku').value.trim()||null,created_by:session.userId};
  if(!payload.brand||!payload.model){alert('Enter brand and model/product name.');return}
