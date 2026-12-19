@@ -1,0 +1,58 @@
+# Raysis V3 Independent Technical Review
+
+Review date: 2026-12-19  
+Repository: markdivinemapalo1-rgb/raysis-v3-test  
+Branch reviewed: main
+
+## Scope
+
+Static review of the current V3 staging HTML/JavaScript, GitHub Pages deployment workflow, Supabase core and retail migrations, CEO administration Edge Function, and existing test/deployment notes. No live database writes, payments, user changes, or production operations were performed.
+
+## Changes made during this review
+
+- Added a cloud-backed **Payment receipts PDF** action to sales rows when a cloud-confirmed sale has recorded payments.
+- The PDF includes one page per recorded payment, a stable receipt reference derived from branch and payment ID, payment date, amount, method, payment reference, sale and invoice references, cumulative amount received, and remaining balance.
+- Corrected the audit page description to say it displays cloud-backed audit records.
+- Corrected the footer branding from V2 prototype to V3 staging.
+- CEO header remains **CEO • All branches**.
+
+## Findings
+
+### Confirmed by user-run tests
+- Chinsali staff could see the Chinsali test sale.
+- Mansa staff could not see that Chinsali sale.
+- CEO could see both branches and combined branch performance.
+- Staff menus did not expose User Administration.
+- A Chinsali sale INSERT was present in public.audit_logs with actor ID, branch, record ID and row image.
+
+### Static code review observations
+- The GitHub Pages workflow injects only a staging Supabase URL and publishable key from repository secrets and validates the expected staging project host.
+- The service-role key is used only by the CEO Edge Function; it is not embedded in index.html.
+- CEO administration checks the bearer token with Supabase Auth and checks the caller's profile role before actions.
+- The CEO Edge Function explicitly prevents the caller from disabling or enabling their own account.
+- Additional payments use a SECURITY DEFINER RPC, lock the sale row, enforce branch ownership, reject amounts above the outstanding balance, and use an idempotency UUID.
+- The core migration defines audit triggers for sales, quotations, payments, invoices, delivery notes, stock movements and correction requests.
+- The retail migration is a foundation for catalogue, serialized handsets and accessory stock; it explicitly leaves retail sales, purchasing, transfers, warranty and repairs for later stages.
+
+## Important limitations / not yet verified
+
+- The new payment receipt PDF has not yet been exercised in a browser with an actual recorded payment. It should be tested on a dedicated test transaction before production use.
+- GitHub Pages deployment success does not execute SQL migrations. The V3 setup note says the active V3 migrations must be applied manually to the dedicated staging Supabase project.
+- Static review cannot prove live RLS behavior for every table or RPC. Direct backend authorization tests remain required.
+- The JSON backup is a data snapshot, not a full Supabase database backup or restore.
+- Offline payment recording is not supported by the current payment flow; additional payments require an online cloud session.
+- Full cross-device, offline retry, restoration, and production regression tests still require user-operated browser/device checks.
+- The core SQL is a fresh-install V3 bootstrap and must not be run against the V2 production database.
+
+## Recommended remaining work
+
+1. Wait for the latest GitHub Pages workflow to complete successfully, then verify the new Payment receipts PDF button appears after a payment is recorded.
+2. Test a payment on a dedicated staging-only sale and inspect the corresponding payments and audit_logs rows.
+3. Test direct backend calls as branch users against CEO-only functions and cross-branch records.
+4. Review and execute the active V3 migrations only after confirming the Supabase project ref is the dedicated staging project.
+5. Test quotation conversion, stock, expenses/cashbook, corrections, reports, offline sync and backup behavior.
+6. Complete a final regression and security review before any production migration or launch.
+
+## Safety boundary
+
+No production records, existing user accounts, V2 code, or live financial records were modified by this review.
