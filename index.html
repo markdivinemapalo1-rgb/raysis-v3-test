@@ -895,7 +895,9 @@ async function downloadSaleDocument(saleId,kind){
     doc.setTextColor(...black);doc.setFont('helvetica','bold');doc.setFontSize(8);
     doc.text('Prepared by: '+(sale.user||'Staff member'),14,y+13);
     doc.setFont('helvetica','normal');doc.text('Prepared by signature',14,y+18);
-    doc.text('Received by',96,y+13);doc.text('Customer name & signature',96,y+18);
+    const linkedQuote=(db.quotes||[]).find(q=>(sale.quoteId&&String(q.id)===String(sale.quoteId))||(sale.quoteNumber&&q.number===sale.quoteNumber));
+    const quotationAddressee=(linkedQuote&&linkedQuote.customer)||sale.customer||'-';
+    doc.text('Received by',96,y+13);doc.text('On behalf of: '+quotationAddressee,96,y+18);
     try{
       const qr=await raysisProfileQrDataURL();
       if(qr){doc.addImage(qr,'PNG',164,y-1,27,27);doc.setFont('helvetica','bold');doc.setFontSize(6.5);doc.text('SCAN TO VISIT RAYSIS',177.5,y+30,{align:'center'});doc.text('DIGITAL PLATFORM',177.5,y+34,{align:'center'});}
